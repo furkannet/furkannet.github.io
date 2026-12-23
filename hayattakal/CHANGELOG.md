@@ -1,5 +1,8 @@
 # Değişiklikler
 
+## v0.4.1 (2026-12-23)
+- Yeni düşman: kalkan zombisi (yavaş, kalkanlı, çok canlı; 2. bölümden itibaren çıkar)
+
 ## v0.4.0 (2026-11-11)
 - Ortamlar: 1-50 çöl, 51-99 orman, 100-150 şehir enkazı; sonra döngü
 

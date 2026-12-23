@@ -1,7 +1,7 @@
 'use strict';
 // Hayatta Kal - bağımlılıksız, düşük donanım dostu koşucu + hayatta kalma oyunu.
 // Sürüm numarasını elle değiştirme: yayinla.sh yönetir.
-var SURUM = '0.4.0';
+var SURUM = '0.4.1';
 
 (function () {
   // ================= TUVAL VE GÖRÜNÜM =================
@@ -248,6 +248,12 @@ var SURUM = '0.4.0';
     g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(12, 21, 8, 2);
     g.fillStyle = '#4a4a52'; g.fillRect(8, 19, 4, 12); g.fillRect(28, 19, 4, 12);
   });
+  var SPR_KALKAN = sprite(40, 60, 2, function (g, f) {
+    zombiCiz(g, f, '#6f8f5a', '#4a4f5c', '#2a2a2e', '#ff8a2b');
+    g.fillStyle = '#5a5f6b'; g.fillRect(7, 21, 26, 17);
+    g.fillStyle = '#9aa3b0'; g.fillRect(7, 21, 26, 1.5); g.fillRect(7, 36.5, 26, 1.5);
+    g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(10, 24, 6, 3);
+  });
   var SPR_BOSS = sprite(40, 60, 2, function (g, f) {
     zombiCiz(g, f, '#8d4b3b', '#2b1d2b', '#1a1414', '#ffef5a');
     g.fillStyle = '#e6dcc8';
@@ -335,14 +341,14 @@ var SURUM = '0.4.0';
   ortamKur(0);
 
   // ================= TÜRLER =================
-  var K_ZOMBI = 1, K_KOS = 2, K_TANK = 3, K_BOSS = 4, K_KAPI = 5, K_SANDIK = 6;
-  var KR = [0, 0.3, 0.27, 0.55, 1.3, 1.38, 0.5];     // çarpışma yarıçapı
-  var KW = [0, 0.55, 0.48, 1.05, 2.7, 0, 0.95];      // çizim genişliği
-  var KH = [0, 0.82, 0.72, 1.5, 4.0, 1.7, 1.0];      // çizim yüksekliği
-  var KSP = [0, 1.5, 3.4, 0.9, 1.0, 0, 0];           // yürüme hızı
-  var KGUC = [0, 1, 1, 5, 0, 0, 0];                  // temas edince öldürdüğü asker
-  var KPARA = [0, 1, 1, 5, 0, 0, 3];                 // ödül
-  var SPR = [null, SPR_ZOMBI, SPR_KOS, SPR_TANK, SPR_BOSS, null, SPR_SANDIK];
+  var K_ZOMBI = 1, K_KOS = 2, K_TANK = 3, K_BOSS = 4, K_KAPI = 5, K_SANDIK = 6, K_KALKAN = 7;
+  var KR = [0, 0.3, 0.27, 0.55, 1.3, 1.38, 0.5, 0.42];     // çarpışma yarıçapı
+  var KW = [0, 0.55, 0.48, 1.05, 2.7, 0, 0.95, 0.8];      // çizim genişliği
+  var KH = [0, 0.82, 0.72, 1.5, 4.0, 1.7, 1.0, 0.95];      // çizim yüksekliği
+  var KSP = [0, 1.5, 3.4, 0.9, 1.0, 0, 0, 0.6];           // yürüme hızı
+  var KGUC = [0, 1, 1, 5, 0, 0, 0, 2];                  // temas edince öldürdüğü asker
+  var KPARA = [0, 1, 1, 5, 0, 0, 3, 2];                 // ödül
+  var SPR = [null, SPR_ZOMBI, SPR_KOS, SPR_TANK, SPR_BOSS, null, SPR_SANDIK, SPR_KALKAN];
 
   // ================= HAVUZLAR (oyun sırasında bellek ayrılmaz) =================
   var ME = 600;
@@ -455,7 +461,8 @@ var SURUM = '0.4.0';
         var derin = 2 + n * 0.12;
         for (var i = 0; i < n; i++) {
           var kos = L >= 2 && r() < 0.12 + L * 0.01;
-          ev.push({ z: z + r() * derin, k: kos ? K_KOS : K_ZOMBI, x: (r() * 2 - 1) * (YOL - 0.4), hp: kos ? Math.max(1, Math.round(hp * 0.7)) : hp });
+          var kalkan = !kos && L >= 2 && r() < 0.08 + L * 0.005;
+          ev.push({ z: z + r() * derin, k: kos ? K_KOS : kalkan ? K_KALKAN : K_ZOMBI, x: (r() * 2 - 1) * (YOL - 0.4), hp: kos ? Math.max(1, Math.round(hp * 0.7)) : kalkan ? Math.round(hp * 3) : hp });
         }
         if (L >= 4 && r() < 0.3 + L * 0.03) {
           var tn = 1 + Math.floor(r() * (1 + L / 6));
@@ -649,7 +656,7 @@ var SURUM = '0.4.0';
           if (bossTemas > 0.45) { bossTemas = 0; hasarAl(Math.max(1, Math.ceil(asker * 0.07))); parca(sqX, sqZ + 0.5, 0.4, 4, 4, 1); }
         }
         eX[i] += (sqX * 0.5 - eX[i]) * dt * 0.6;
-      } else if (k <= K_TANK) {
+      } else if (k <= K_TANK || k === K_KALKAN) {
         if (mesafe < 32) {
           eZ[i] -= KSP[k] * dt;
           if (mesafe < 14) {
@@ -841,14 +848,14 @@ var SURUM = '0.4.0';
     var k = eK[i];
     P(eX[i], eZ[i]);
     if (k === K_KAPI) { kapiCiz(i); return; }
-    var spr = SPR[k], vb = k <= K_TANK ? VB : 1, w = KW[k] * sk * vb, h = KH[k] * sk * vb;
+    var spr = SPR[k], vb = (k <= K_TANK || k === K_KALKAN) ? VB : 1, w = KW[k] * sk * vb, h = KH[k] * sk * vb;
     var f = 0;
     if (k <= K_BOSS) f = ((t * (k === K_KOS ? 10 : k === K_BOSS ? 3 : 6) + eSeed[i]) | 0) & 1;
     ctx.drawImage(eFl[i] > 0 ? spr.b : spr.c, f * spr.w, 0, spr.w, spr.h, sx - w * 0.5, sy - h, w, h);
-    if ((k === K_TANK || k === K_SANDIK) && eHp[i] < eMax[i]) {
+    if ((k === K_TANK || k === K_KALKAN || k === K_SANDIK) && eHp[i] < eMax[i]) {
       var bw = w * 0.9, by = sy - h - 0.12 * sk;
       ctx.fillStyle = '#000'; ctx.fillRect(sx - bw * 0.5, by, bw, 0.08 * sk + 1);
-      ctx.fillStyle = k === K_TANK ? '#ff4d4d' : '#ffd166';
+      ctx.fillStyle = k === K_SANDIK ? '#ffd166' : k === K_KALKAN ? '#9aa3b0' : '#ff4d4d';
       ctx.fillRect(sx - bw * 0.5, by, bw * eHp[i] / eMax[i], 0.08 * sk + 1);
     }
     if (k === K_SANDIK) {
