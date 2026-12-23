@@ -1058,6 +1058,8 @@ var SURUM = '0.4.1';
     grafikYaz(); boyutla();
   }
   $('grafikEksi').onclick = function () { grafikAyarla(-1); };
+  $('ayarBtn').onclick = function () { elMenu.classList.add('gizli'); $('ayarlar').classList.remove('gizli'); };
+  $('ayarGeriBtn').onclick = function () { $('ayarlar').classList.add('gizli'); elMenu.classList.remove('gizli'); };
   $('grafikArti').onclick = function () { grafikAyarla(1); };
   $('oynaBtn').onclick = bolumBasla;
   $('sonucBtn').onclick = bolumBasla;
