@@ -4603,8 +4603,13 @@ function updateMotoDashCanvas(kmh, gearTxt, fuelPct){
 updateMotoDashCanvas(0, 'N', 100);
 // 🏷️ Marka ve Model Amblemi / Ön Panjur Yazısı Üretici (Önbellekli, 0 FPS Kaybı, Arabanın Hangi Marka Olduğunu Net Gösterir!)
 const BRAND_BADGE_CACHE = {};
+// Yazı yok: her marka kendi uydurma sembolünü alır (gerçek logolara benzemez; ad bazlı sabit seçilir)
+const BADGE_SEKIL = ['halka', 'yildiz', 'elmas', 'kalkan', 'ucgen', 'cizgi'];
 function getBrandBadgeMat(key, bgCol, fgCol, borderCol, text, subText){
   if(BRAND_BADGE_CACHE[key]) return BRAND_BADGE_CACHE[key];
+  let hash = 0;
+  for(let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) | 0;
+  const sekil = BADGE_SEKIL[Math.abs(hash) % BADGE_SEKIL.length];
   const mat = new THREE.MeshBasicMaterial({
     map: tex(256, 96, (g, w, h) => {
       g.fillStyle = bgCol;
@@ -4613,16 +4618,37 @@ function getBrandBadgeMat(key, bgCol, fgCol, borderCol, text, subText){
       g.lineWidth = 8;
       g.strokeRect(4, 4, w - 8, h - 8);
       g.fillStyle = fgCol;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      if(subText){
-        g.font = '900 38px sans-serif';
-        g.fillText(text, w / 2, h * 0.40);
-        g.font = 'bold 20px monospace';
-        g.fillText(subText, w / 2, h * 0.78);
+      g.strokeStyle = fgCol;
+      const cx = w / 2, cy = h / 2, r = h * 0.32;
+      if(sekil === 'halka'){
+        g.lineWidth = 10;
+        g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.arc(cx, cy, r * 0.35, 0, Math.PI * 2); g.fill();
+      } else if(sekil === 'yildiz'){
+        g.beginPath();
+        for(let i = 0; i < 10; i++){
+          const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r;
+          g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+        }
+        g.closePath(); g.fill();
+      } else if(sekil === 'elmas'){
+        g.beginPath();
+        g.moveTo(cx, cy - r); g.lineTo(cx + r * 0.7, cy); g.lineTo(cx, cy + r); g.lineTo(cx - r * 0.7, cy);
+        g.closePath(); g.fill();
+      } else if(sekil === 'kalkan'){
+        g.beginPath();
+        g.moveTo(cx - r * 0.8, cy - r * 0.8); g.lineTo(cx + r * 0.8, cy - r * 0.8); g.lineTo(cx + r * 0.8, cy);
+        g.quadraticCurveTo(cx + r * 0.8, cy + r * 0.8, cx, cy + r);
+        g.quadraticCurveTo(cx - r * 0.8, cy + r * 0.8, cx - r * 0.8, cy);
+        g.closePath(); g.fill();
+      } else if(sekil === 'ucgen'){
+        g.beginPath();
+        g.moveTo(cx, cy - r); g.lineTo(cx + r, cy + r * 0.8); g.lineTo(cx - r, cy + r * 0.8);
+        g.closePath(); g.fill();
       } else {
-        g.font = '900 46px sans-serif';
-        g.fillText(text, w / 2, h / 2 + 2);
+        g.fillRect(cx - r, cy - r * 0.7, r * 2, r * 0.36);
+        g.fillRect(cx - r, cy - r * 0.18, r * 2, r * 0.36);
+        g.fillRect(cx - r, cy + r * 0.34, r * 2, r * 0.36);
       }
     })
   });
@@ -15868,7 +15894,7 @@ function rainSoundUpdate(){
 
 /* ================= Güncelleme kontrolü ================= */
 // Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyuncuya "Yenile" uyarısı çıkar.
-const APP_VERSION = '2026-12-23-224752';
+const APP_VERSION = '2026-12-23-230916';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
