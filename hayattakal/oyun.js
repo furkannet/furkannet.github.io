@@ -49,11 +49,13 @@ var SURUM = '0.4.1';
     W = window.innerWidth || 360; H = window.innerHeight || 640;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     var px = dpr * kalite;
+    if (piksel) px = Math.min(px, 0.4); // pikselli mod: düşük çözünürlük, büyütülünce kare kare görünür
     var maxPiksel = 1280 * 800;
     if (W * H * px * px > maxPiksel) px = Math.sqrt(maxPiksel / (W * H));
     PXR = px;
     cv.width = Math.round(W * px); cv.height = Math.round(H * px);
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    cv.style.imageRendering = piksel ? 'pixelated' : '';
     ufuk = H * 0.3;
     focal = Math.min(W * 0.9, H * 0.85);
     camH = (H * 0.8 - ufuk) * KAMERA / focal;
@@ -87,6 +89,8 @@ var SURUM = '0.4.1';
     var k0 = JSON.parse(localStorage.getItem('hayattakal_v1'));
     if (k0 && k0.up && k0.up.length === 3) kayit = k0;
   } catch (e) { /* kayıt yok */ }
+  var piksel = false;
+  try { piksel = localStorage.getItem('hayattakal_piksel') === '1'; } catch (e) { /* yok say */ }
   function kaydet() { try { localStorage.setItem('hayattakal_v1', JSON.stringify(kayit)); } catch (e) { /* yok say */ } }
 
   var YUK = [
@@ -1041,6 +1045,12 @@ var SURUM = '0.4.1';
   function duraklat() { if (durum === 1) { durum = 2; ekran(elDurak); } }
   function devam() { if (durum === 2) { durum = 1; ekran(null); } }
 
+  function grafikYaz() { $('grafikBtn').textContent = 'Grafik: ' + (piksel ? 'Pikselli' : 'Normal'); }
+  $('grafikBtn').onclick = function () {
+    piksel = !piksel;
+    try { localStorage.setItem('hayattakal_piksel', piksel ? '1' : '0'); } catch (e) { /* yok say */ }
+    grafikYaz(); boyutla();
+  };
   $('oynaBtn').onclick = bolumBasla;
   $('sonucBtn').onclick = bolumBasla;
   $('devamBtn').onclick = devam;
@@ -1117,6 +1127,7 @@ var SURUM = '0.4.1';
   // ================= BAŞLAT =================
   var ortamQ = /[?&]ortam=(\d)/.exec(location.search);
   if (ortamQ) ortamKur(+ortamQ[1] % 3);
+  grafikYaz();
   boyutla();
   menuGoster();
   requestAnimationFrame(dongu);
