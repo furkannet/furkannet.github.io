@@ -1137,6 +1137,20 @@ const tileTex = tex(128, 128, (g, w, h) => {
 tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping;
 tileTex.repeat.set(2, 48);
 
+// 🌦 MEVSİM: her 5 oyun gününde bir mevsim değişir (İlkbahar → Yaz → Sonbahar → Kış)
+const MEVSIM_AD = ['İlkbahar', 'Yaz', 'Sonbahar', 'Kış'];
+const MEVSIM_IKON = ['🌸', '☀️', '🍂', '❄️'];
+const MEVSIM_CIM_CARPAN = [0xdaf7b4, 0xffffff, 0xf2b766, 0xdde7ee]; // çim ve zemin rengi çarpanı
+const MEVSIM_YAP_CARPAN = [0xd6f5a8, 0xffffff, 0xf08a3c, 0x9fb0a8]; // yaprak rengi çarpanı
+function mevsimNo(){ return Math.floor(((S.day || 1) - 1) / 5) % 4; }
+function havaSec(){ // kışın kar, diğer mevsimlerde yağmur
+  if(mevsimNo() === 3) return Math.random() < 0.5 ? 'snow' : 'clear';
+  return Math.random() < 0.35 ? 'rain' : 'clear';
+}
+const SEZON_CIM = []; // çim ve zemin malzemeleri (mevsimle renk değiştirir)
+const SEZON_YAP = []; // yaprak malzemeleri
+let karOrt = 0; // yerdeki kar (0–1): kar yağdıkça birikir, kış bitince erir
+let sonMevsimAnahtar = -1;
 function makeRichGrassMat(rx, rz, tintHex){
   const t = tex(128, 128, (g, w, h) => {
     g.fillStyle = tintHex || '#357a3e';
@@ -1154,7 +1168,9 @@ function makeRichGrassMat(rx, rz, tintHex){
   });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(rx, rz);
-  return new THREE.MeshLambertMaterial({map: t, side: THREE.DoubleSide});
+  const mt = new THREE.MeshLambertMaterial({map: t, side: THREE.DoubleSide});
+  SEZON_CIM.push(mt);
+  return mt;
 }
 
 const road = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 212), new THREE.MeshLambertMaterial({map:asphaltTex}));
@@ -1250,6 +1266,8 @@ function addSmashable(g, x, z, r = 0.9, col = 0x8b5a2b, col2 = 0x555555, localPa
 // lambalar ve doğal katmanlı ağaçlar / çiçekler
 const glowMat = new THREE.MeshBasicMaterial({color:0xffe08a, fog:false});
 const trunkMat = M(0x5a3d25), leafMat = M(0x2f6b3a), leafMidMat = M(0x3a8046), leafLightMat = M(0x4a9b57), poleMat = M(0x333333);
+SEZON_YAP.push(leafMat, leafMidMat, leafLightMat);
+SEZON_CIM.push(ground.material);
 const treeTier1Geo = new THREE.ConeGeometry(1.18, 1.45, 7);
 const treeTier2Geo = new THREE.ConeGeometry(0.92, 1.25, 7);
 const treeTier3Geo = new THREE.ConeGeometry(0.62, 1.05, 7);
@@ -1903,6 +1921,7 @@ const grassTipPhase = new Float32Array(GRASS_TIP_COUNT);
   grassGeo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   grassGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   const grassBladeMat = new THREE.MeshLambertMaterial({vertexColors: true, side: THREE.DoubleSide});
+  SEZON_CIM.push(grassBladeMat);
   const grassMesh = new THREE.Mesh(grassGeo, grassBladeMat);
   scene.add(grassMesh);
 })();
@@ -5565,13 +5584,13 @@ function renderStats(){
       ? `<div style="margin-bottom:2px;color:#4ade80">🗺 <b>${activeFriendAcct}</b> Haritası <button id="backMyAcct" style="padding:1px 5px;font-size:9px;background:#1e3a52;border-color:#4ade80;margin-left:2px">↩ Kendi Haritana Dön</button></div>`
       : (peerNames.length ? `<div style="margin-bottom:2px;color:#4ade80">🟢 Odadakiler: <b>${peerNames.join(', ')}</b></div>` : '')) +
     (myDisplayName ? `<b>${myDisplayName}</b> <small style="color:#4ade80">● Çevrimiçi</small><br>` : '') +
-    `<span id="lvlBtn" style="cursor:pointer;text-decoration:underline">Seviye <b>${S.level || 1}</b> <small>(${Math.max(0, xpFor((S.level || 1) + 1) - (S.xp || 0)).toLocaleString('tr-TR')}₺ kaldı)</small></span> · Gün <b>${S.day}</b> · 🕒 ${timeStr}<br>` +
+    `<span id="lvlBtn" style="cursor:pointer;text-decoration:underline">Seviye <b>${S.level || 1}</b> <small>(${Math.max(0, xpFor((S.level || 1) + 1) - (S.xp || 0)).toLocaleString('tr-TR')}₺ kaldı)</small></span> · Gün <b>${S.day}</b> ${MEVSIM_IKON[mevsimNo()]} ${MEVSIM_AD[mevsimNo()]} · 🕒 ${timeStr}<br>` +
     (() => { const lv = S.level || 1, lo = xpFor(lv), hi = xpFor(lv + 1); const pct = Math.min(100, Math.max(0, ((S.xp || 0) - lo) / (hi - lo) * 100)); return `<div style="height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;margin:2px 0 4px">` + `<i style="display:block;height:100%;width:${pct}%;background:#ffd54a"></i></div>`; })() +
     `Kazanç <b>${shiftEarned}</b>₺<br>` +
     `Para <b>${S.money}₺</b>` + ((S.bank || 0) > 0 ? ` · 🏦 <b>${S.bank}₺</b>` : '') + ((S.loan || 0) > 0 ? ` · 💳 <b style="color:#f87171">-${S.loan}₺</b>` : '') + `<br>` +
     (rushOn ? '<br><span style="color:#ffd54a">⚡ RUSH</span>' : '') +
     (hotLeft > 0 ? '<br><span style="color:#ff8a4c">🔥 Sıcak Saat x2</span>' : '') +
-    (weather === 'rain' ? ' 🌧' : '') + hungerHTML();
+    (weather === 'rain' ? ' 🌧' : '') + (weather === 'snow' ? ' ❄️' : '') + hungerHTML();
 }
 
 let boardSig = '';
@@ -6722,6 +6741,7 @@ function handleIncomingCoopMsg(msg){
       if(typeof msg.wt === 'string' && weather !== msg.wt){
         weather = msg.wt;
         if(typeof rain !== 'undefined' && rain) rain.visible = weather === 'rain';
+        if(typeof snowPts !== 'undefined' && snowPts) snowPts.visible = weather === 'snow';
         skyPeriod = '';
         updateSky();
       }
@@ -8426,8 +8446,9 @@ function startShift(){
   rushCD = RUSH_EVERY; rushLeft = 0; rushOn = false;
   hotCD = 90; hotLeft = 0;
   const prevWeather = weather;
-  weather = Math.random() < 0.35 ? 'rain' : 'clear';
+  weather = havaSec();
   rain.visible = weather === 'rain';
+  snowPts.visible = weather === 'snow';
   if(prevWeather === 'rain' && weather === 'clear'){
     postRainRainbowTimer = 95;
   }
@@ -12592,7 +12613,61 @@ const pondCrabs = [];
   pondCrabs.push({g: cg, clawL, clawR, baseAng, ph: i * 1.5});
 });
 
+// ❄️ KAR: yağmur gibi ama yavaş ve hafif sallanarak düşer
+const SNOW_N = 220;
+const snowPos = new Float32Array(SNOW_N * 3);
+for(let i = 0; i < SNOW_N; i++){
+  snowPos[i*3]   = (Math.random() - 0.5) * RAIN_SPAN_X;
+  snowPos[i*3+1] = Math.random() * RAIN_HEIGHT;
+  snowPos[i*3+2] = (Math.random() - 0.5) * RAIN_SPAN_Z;
+}
+const snowGeo = new THREE.BufferGeometry();
+snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+const snowPts = new THREE.Points(snowGeo, new THREE.PointsMaterial({color:0xffffff, size:0.16, transparent:true, opacity:0.85}));
+snowPts.visible = false; snowPts.frustumCulled = false;
+scene.add(snowPts);
+
+const _mRenk = new THREE.Color(), _mCarpan = new THREE.Color(), _mBeyaz = new THREE.Color(0xf4f8fb);
+function mevsimRenkUygula(m){
+  SEZON_CIM.forEach(mt => {
+    if(!mt.userData.taban) mt.userData.taban = mt.color.clone();
+    _mCarpan.set(MEVSIM_CIM_CARPAN[m]);
+    _mRenk.copy(mt.userData.taban).multiply(_mCarpan).lerp(_mBeyaz, karOrt);
+    mt.color.copy(_mRenk);
+  });
+  SEZON_YAP.forEach(mt => {
+    if(!mt.userData.taban) mt.userData.taban = mt.color.clone();
+    _mCarpan.set(MEVSIM_YAP_CARPAN[m]);
+    _mRenk.copy(mt.userData.taban).multiply(_mCarpan).lerp(_mBeyaz, karOrt * 0.8);
+    mt.color.copy(_mRenk);
+  });
+}
+function mevsimGuncelle(dt){
+  const m = mevsimNo();
+  if(m === 3){
+    if(weather === 'snow') karOrt = Math.min(1, karOrt + dt * 0.02); // kar yağdıkça yerde birikir
+  } else {
+    karOrt = Math.max(0, karOrt - dt * 0.015); // kış bitince kar erir
+    if(weather === 'snow'){ weather = 'clear'; snowPts.visible = false; updateSky(); }
+  }
+  if(snowPts.visible){
+    const ax = C.driving ? C.x : P.x, az = C.driving ? C.z : P.z;
+    for(let i = 0; i < SNOW_N; i++){
+      let x = snowPos[i*3] + Math.sin(i * 1.7 + snowPos[i*3+1]) * dt * 0.6;
+      let y = snowPos[i*3+1] - dt * 2.2;
+      let z = snowPos[i*3+2];
+      if(y < 0) y += RAIN_HEIGHT;
+      if(x - ax > RAIN_HALF_X) x -= RAIN_SPAN_X; else if(x - ax < -RAIN_HALF_X) x += RAIN_SPAN_X;
+      if(z - az > RAIN_HALF_Z) z -= RAIN_SPAN_Z; else if(z - az < -RAIN_HALF_Z) z += RAIN_SPAN_Z;
+      snowPos[i*3] = x; snowPos[i*3+1] = y; snowPos[i*3+2] = z;
+    }
+    snowGeo.attributes.position.needsUpdate = true;
+  }
+  const anahtar = m * 100 + Math.round(karOrt * 50);
+  if(anahtar !== sonMevsimAnahtar){ sonMevsimAnahtar = anahtar; mevsimRenkUygula(m); }
+}
 function updateAtmosphericVisuals(dt){
+  mevsimGuncelle(dt);
   const nowS = performance.now() * 0.001;
   const myX = C.driving ? C.x : P.x, myZ = C.driving ? C.z : P.z;
   const crushRadius = C.driving ? 2.15 : 1.05;
@@ -12607,15 +12682,21 @@ function updateAtmosphericVisuals(dt){
     weatherChangeCD -= dt;
     if(weatherChangeCD <= 0){
       weatherChangeCD = 55 + Math.random() * 40;
-      if(weather === 'rain'){
+      if(weather === 'rain' || weather === 'snow'){
         weather = 'clear';
-        rain.visible = false;
+        rain.visible = false; snowPts.visible = false;
         updateSky();
-      } else if(Math.random() < 0.35){
-        weather = 'rain';
-        rain.visible = true;
-        updateSky();
-        flash('🌧️ Rüzgârlı yağmur başladı!', '#60a5fa');
+      } else {
+        const yeniHava = havaSec();
+        if(yeniHava === 'snow'){
+          weather = 'snow'; snowPts.visible = true;
+          updateSky();
+          flash('❄️ Kar yağmaya başladı!', '#e0f2fe');
+        } else if(yeniHava === 'rain'){
+          weather = 'rain'; rain.visible = true;
+          updateSky();
+          flash('🌧️ Rüzgârlı yağmur başladı!', '#60a5fa');
+        }
       }
     }
   }
@@ -15787,7 +15868,7 @@ function rainSoundUpdate(){
 
 /* ================= Güncelleme kontrolü ================= */
 // Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyuncuya "Yenile" uyarısı çıkar.
-const APP_VERSION = '2026-12-23-220416';
+const APP_VERSION = '2026-12-23-224752';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
