@@ -1088,12 +1088,15 @@ var SURUM = '0.4.1';
   var otoAdim = /[?&]hizli/.test(location.search) ? 400 : 3;
   var fpsGoster = /[?&]fps/.test(location.search);
   var fpsStr = '', fpsN = 0, fpsT = 0, iyiSure = 0, onceki = 0;
+  var fpsMax = 0, fpsMin = 0, fpsIlk = true;
 
   function olc(ham) {
     fpsT += ham; fpsN++;
     if (fpsT < 1) return;
     var fps = fpsN / fpsT; fpsN = 0; fpsT = 0;
-    if (fpsGoster) fpsStr = Math.round(fps) + ' FPS  kalite ' + kalite.toFixed(2);
+    if (fpsIlk) { fpsIlk = false; fpsMin = fps; fpsMax = fps; }
+    else { if (fps > fpsMax) fpsMax = fps; if (fps < fpsMin) fpsMin = fps; }
+    if (fpsGoster) fpsStr = Math.round(fps) + ' FPS  max ' + Math.round(fpsMax) + '  min ' + Math.round(fpsMin) + '  kalite ' + kalite.toFixed(2);
     if (durum !== 1) return;
     if (fps < 45 && kalite > 0.5) { kalite = Math.max(0.5, kalite - 0.15); iyiSure = 0; boyutla(); }
     else if (fps > 57) { if (++iyiSure >= 5 && kalite < 1) { kalite = Math.min(1, kalite + 0.1); iyiSure = 0; boyutla(); } }
