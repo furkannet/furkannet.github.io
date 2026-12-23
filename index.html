@@ -197,7 +197,6 @@ button small{font-size:9px;margin-top:0}
   <button id="chatBtn" title="Sohbet">💬<span class="t"> Sohbet</span></button>
   <button id="emoteBtn" title="Dans & Havai Fişek">🎉<span class="t"> Dans/Fişek</span></button>
   <button id="leadBtn" title="Liderlik Tablosu">🏆<span class="t"> Liderlik</span></button>
-  <button id="nightBtn" title="Gece">🌙<span class="t"> Gece</span></button>
   <button id="codeBtn" title="Kod">🎟<span class="t"> Kod</span></button>
   <button id="invBtn" title="Envanter">🎒<span class="t"> Envanter</span></button>
   <button id="phoneBtn" title="Telefon & Araba İlanları" style="background:#b45309;border-color:#fde047">📱<span class="t"> İlanlar</span></button>
@@ -7987,7 +7986,6 @@ function renderChar(){
     box.appendChild(row);
   });
 }
-// gece düğmesi: geceye ve gündüze istediğin zaman geçer
 // kodlar: her kod bir kez kullanılabilir
 const CODES = {'1122': 500, '2233': 1000, '8976': 10000, '1122334455': 3000000};
 $('codeBtn').onclick = () => {
@@ -8000,19 +7998,6 @@ $('codeBtn').onclick = () => {
   save();
   flash(`Kod kabul edildi: +${CODES[k].toLocaleString('tr-TR')}₺`, '#4ade80');
   renderAll();
-};
-$('nightBtn').onclick = () => {
-  nightMode = !nightMode;
-  skyPeriod = '';
-  updateSky();
-  $('nightBtn').innerHTML = nightMode ? '☀<span class="t"> Gündüz</span>' : '🌙<span class="t"> Gece</span>';
-  const myName = (S.settings && S.settings.name) || (getProfile() && getProfile().user) || '';
-  if(myName){
-    const wp = getMyWorldPos();
-    const pkt = {type: 'time_sync', user: myName, target: activeFriendAcct || '', room: activeFriendAcct || myName, x: Number(wp.x.toFixed(2)), z: Number(wp.z.toFixed(2)), yaw: Number(wp.yaw.toFixed(2)), st: Number(shiftT.toFixed(1)), nm: !!nightMode, wt: weather, ts: Date.now()};
-    if(coopChan){ try{ coopChan.postMessage(pkt); }catch(e){} }
-    postToRelays(pkt);
-  }
 };
 $('charBtn').onclick = () => { setOpen = true; $('char').style.display = 'flex'; renderChar(); };
 $('charClose').onclick = () => { setOpen = false; $('char').style.display = 'none'; renderAll(); };
@@ -15802,7 +15787,7 @@ function rainSoundUpdate(){
 
 /* ================= Güncelleme kontrolü ================= */
 // Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyuncuya "Yenile" uyarısı çıkar.
-const APP_VERSION = '2026-12-23-215037';
+const APP_VERSION = '2026-12-23-220416';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
