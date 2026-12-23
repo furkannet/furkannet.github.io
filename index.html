@@ -433,7 +433,7 @@ button small{font-size:9px;margin-top:0}
     <div class="set-row"><span>Dikey bakışı ters çevir</span><input id="sInv" type="checkbox"></div>
     <div class="set-row"><span>Sol el düzeni (joystick sağda)</span><input id="sLeft" type="checkbox"></div>
     <div class="set-row"><span>Araba şarkıları (Trafik müziği)</span><input id="sCarMusic" type="checkbox" checked></div>
-    <div class="set-row"><span>Grafik (piksel)</span><span><button id="sGrafikEksi" class="ghost">−</button> <b id="sGrafikYazi">Normal</b> <button id="sGrafikArti" class="ghost">+</button></span></div>
+    <div class="set-row"><span>Grafik</span><span><button id="sGrafikEksi" class="ghost">−</button> <b id="sGrafikYazi">Normal</b> <button id="sGrafikArti" class="ghost">+</button></span></div>
     <div class="set-row"><span>Araba hızı</span><input id="sCarSpd" type="range" min="0.5" max="2" step="0.1"></div>
     <div class="set-row"><span>İsmin</span><input id="sName" maxlength="16" style="flex:1;padding:6px;border-radius:8px;border:1px solid var(--line);background:#222b38;color:var(--ink)"></div>
     <button id="setOk" class="wide">Tamam</button>
@@ -979,16 +979,16 @@ scene.add(sun);
 scene.add(sun.target);
 
 let renderScale = 1; // uyarlanabilir çözünürlük: kare hızı düşerse otomatik azalır (0.5–1)
-// Grafik seviyesi (Ayarlar): 0 normal, 1-4 giderek daha pikselli (çözünürlük üst sınırı)
-const PIK_ADI = ['Normal', 'Hafif', 'Orta', 'Belirgin', 'Çok pikselli'];
-const PIK_PXR = [0, 0.8, 0.55, 0.4, 0.25];
-let grafikSev = 0;
+// Grafik seviyesi (Ayarlar): 0 Ultra (kare hızına göre düşmez), 1 Normal (uyarlanabilir), 2-5 giderek daha pikselli
+const GRAFIK_AD = ['Ultra', 'Normal', 'Hafif', 'Orta', 'Belirgin', 'Çok pikselli'];
+const GRAFIK_PXR = [0, 0, 0.8, 0.55, 0.4, 0.25]; // 0 = üst sınır yok
+let grafikSev = 1;
 function resize(){
   const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
   let pxr = DPR_MAX * renderScale; // çizim yoğunluğu: cihaz keskinliği × uyarlanabilir kalite
-  if(grafikSev) pxr = Math.min(pxr, PIK_PXR[grafikSev]);
+  if(grafikSev >= 2) pxr = Math.min(pxr, GRAFIK_PXR[grafikSev]);
   renderer.setPixelRatio(pxr);
-  renderer.domElement.style.imageRendering = grafikSev ? 'pixelated' : '';
+  renderer.domElement.style.imageRendering = grafikSev >= 2 ? 'pixelated' : '';
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   const isMobileScreen = w < 920 || h < 540;
@@ -8663,14 +8663,15 @@ $('pReg').onclick = () => profileAct(true);
 /* ================= Kontroller ayarları ================= */
 function applySettings(){
   document.body.classList.toggle('lefty', !!S.settings.left);
-  grafikSev = Math.max(0, Math.min(4, S.settings.piksel | 0));
+  grafikSev = (typeof S.settings.grafik === 'number') ? Math.max(0, Math.min(5, S.settings.grafik)) : 1;
   grafikYaz(); resize();
 }
-function grafikYaz(){ $('sGrafikYazi').textContent = PIK_ADI[grafikSev]; }
+function grafikYaz(){ $('sGrafikYazi').textContent = GRAFIK_AD[grafikSev]; }
 function grafikAyarla(d){
   const y = grafikSev + d;
-  if(y < 0 || y > 4) return;
-  grafikSev = y; S.settings.piksel = y;
+  if(y < 0 || y > 5) return;
+  grafikSev = y; S.settings.grafik = y;
+  if(y === 0) renderScale = 1;
   grafikYaz(); resize();
 }
 $('sGrafikEksi').onclick = () => grafikAyarla(-1);
@@ -14363,7 +14364,7 @@ function frame(now){
     fpsFrames = 0; fpsT0 = now;
     // uyarlanabilir çözünürlük: yavaşsa küçült, uzun süre rahatsa yavaşça büyüt
     if(!document.hidden && !escPaused){
-      if(fpsNow < 40 && renderScale > 0.5){ renderScale = Math.max(0.5, renderScale - 0.1); resize(); fpsGood = 0; }
+      if(grafikSev !== 0 && fpsNow < 40 && renderScale > 0.5){ renderScale = Math.max(0.5, renderScale - 0.1); resize(); fpsGood = 0; }
       else if(fpsNow >= 57){ if(++fpsGood >= 5 && renderScale < 1){ renderScale = Math.min(1, renderScale + 0.1); resize(); fpsGood = 0; } }
       else fpsGood = 0;
     }
@@ -15806,7 +15807,7 @@ function rainSoundUpdate(){
 
 /* ================= Güncelleme kontrolü ================= */
 // Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyuncuya "Yenile" uyarısı çıkar.
-const APP_VERSION = '2026-12-23-212634';
+const APP_VERSION = '2026-12-23-213740';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
