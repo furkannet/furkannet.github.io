@@ -1086,7 +1086,7 @@ var SURUM = '0.4.1';
   // ================= DÖNGÜ + UYARLANABİLİR KALİTE =================
   var oto = /[?&]oto/.test(location.search);
   var otoAdim = /[?&]hizli/.test(location.search) ? 400 : 3;
-  var fpsGoster = /[?&]fps/.test(location.search);
+  var fpsGoster = true;
   var fpsStr = '', fpsN = 0, fpsT = 0, iyiSure = 0, onceki = 0;
   var fpsMax = 0, fpsMin = 0, fpsIlk = true;
 
