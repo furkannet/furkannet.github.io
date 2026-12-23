@@ -494,7 +494,7 @@ button small{font-size:9px;margin-top:0}
 <div id="bankModal" class="modal" style="z-index:26">
   <div class="card" style="text-align:center;max-width:390px">
     <h2>🏦 DönerBank & ATM</h2>
-    <p style="font-size:12px;margin-bottom:8px">Bankadaki paran her vardiya sonunda <b>%15 faiz</b> kazandırır! Acil nakit lazımsa kredi çekebilirsin.</p>
+    <p style="font-size:12px;margin-bottom:8px">Bankadaki paranı güvende tutabilirsin. Acil nakit lazımsa kredi çekebilirsin.</p>
     <div id="bankInfoBox" style="padding:10px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:14px;line-height:1.6;margin-bottom:8px"></div>
     <input id="bankAmtIn" type="number" min="1" placeholder="Tutar yaz (₺)..." style="width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#222b38;color:var(--ink);font-size:15px">
     <div style="display:flex;gap:5px;margin-top:6px;justify-content:center;flex-wrap:wrap">
@@ -8142,11 +8142,6 @@ function sleepAtHome(){
   gamePlayed = false;
   if(typeof resetMineForNewShift === 'function') resetMineForNewShift();
   let interestMsg = '';
-  if((S.bank || 0) > 0){
-    const interest = Math.max(1, Math.round(S.bank * 0.15));
-    S.bank += interest;
-    interestMsg = ` · 🏦 Faiz +${interest.toLocaleString('tr-TR')}₺`;
-  }
   if(S.hotelOwned){
     const occRooms = 180 + Math.floor(Math.random() * 71); // 180..250 dolu oda
     const hotelNightPay = occRooms * HOTEL_ROOM_PRICE;
@@ -8913,7 +8908,7 @@ canvas.addEventListener('pointerup', e => {
   // bankaya / ATM'ye dokunmak = banka ekranı
   if(ray.intersectObject(bankGroup, true).length){
     if(Math.hypot(P.x - BANK_POS.atmX, P.z - BANK_POS.atmZ) < 6){
-      askNPC('Bankacı', -7.8, -14.5, ['Paranı faize yatır, her gün %15 kazansın!', 'Acil araba veya motor için kredi çekebilirsin.']);
+      askNPC('Bankacı', -7.8, -14.5, ['Paranı bankaya yatırıp güvende tutabilirsin.', 'Acil araba veya motor için kredi çekebilirsin.']);
       openBankModal();
     } else flash('Bankaya veya ATM\'ye biraz yaklaş', '#f87171');
     return;
@@ -9765,7 +9760,7 @@ if($('galClose')) $('galClose').onclick = () => {
   renderAll();
 };
 
-// Banka & ATM sistemi: para yatır (%15 günlük faiz), para çek, kredi çek (50.000₺'ye kadar) ve borç öde
+// Banka & ATM sistemi: para yatır, para çek, kredi çek (50.000₺'ye kadar) ve borç öde
 const MAX_BANK_LOAN = 50000;
 function renderBankModal(){
   S.bank = Math.max(0, Math.floor(S.bank || 0));
@@ -9773,7 +9768,7 @@ function renderBankModal(){
   if($('bankInfoBox')){
     $('bankInfoBox').innerHTML =
       `💵 Cüzdanındaki Nakit: <b style="color:#4ade80">${(S.money || 0).toLocaleString('tr-TR')}₺</b><br>` +
-      `🏦 Bankadaki Paran: <b style="color:#38bdf8">${S.bank.toLocaleString('tr-TR')}₺</b> <small style="color:#ffd54a">(Günlük +%15 Faiz)</small><br>` +
+      `🏦 Bankadaki Paran: <b style="color:#38bdf8">${S.bank.toLocaleString('tr-TR')}₺</b> <br>` +
       `💳 Kredi Borcun: <b style="color:${S.loan > 0 ? '#f87171' : '#9ca3af'}">${S.loan.toLocaleString('tr-TR')}₺</b> <small>(Limit: ${MAX_BANK_LOAN.toLocaleString('tr-TR')}₺)</small>`;
   }
 }
@@ -15807,7 +15802,7 @@ function rainSoundUpdate(){
 
 /* ================= Güncelleme kontrolü ================= */
 // Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyuncuya "Yenile" uyarısı çıkar.
-const APP_VERSION = '2026-12-23-213740';
+const APP_VERSION = '2026-12-23-215037';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
