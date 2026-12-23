@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/home/amasia/doner-simulator/.claude/auto-publish.sh",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/auto-publish.sh",
             "timeout": 120,
             "statusMessage": "GitHub'a yükleniyor..."
           }
