@@ -29,9 +29,6 @@ button:disabled{opacity:.4;cursor:default}
 .surum{position:fixed;bottom:calc(8px + env(safe-area-inset-bottom));right:12px;opacity:.55;font-size:12px}
 #duraklatBtn{position:fixed;top:calc(30px + env(safe-area-inset-top));right:10px;width:44px;height:44px;padding:0;font-size:16px;background:rgba(0,0,0,.45);box-shadow:none;border-radius:10px;z-index:5}
 #guncelBtn{background:#ff9f1c;box-shadow:0 4px 0 #b86e00;font-size:15px}
-#grafikSatir{align-items:center;gap:8px}
-#grafikSatir button{background:#3a3f5c;box-shadow:0 4px 0 #23263a;font-size:18px;padding:6px 14px}
-#grafikYazi{min-width:150px;font-weight:800;font-size:15px}
 </style>
 </head>
 <body>
@@ -43,18 +40,10 @@ button:disabled{opacity:.4;cursor:default}
   <p id="mBolum">Bölüm 1</p>
   <button id="oynaBtn" class="buyuk">OYNA</button>
   <div class="para">◆ <span id="mPara">0</span></div>
-  <button id="ayarBtn">⚙ Ayarlar</button>
   <div id="yukselt" class="satir"></div>
   <p class="kucuk">Telefonda parmağını kaydır, bilgisayarda fareyi ya da ◀ ▶ tuşlarını kullan.</p>
   <button id="guncelBtn" class="gizli">Yeni sürüm var! Yenile</button>
   <div class="surum" id="surum"></div>
-</div>
-
-<div id="ayarlar" class="ekran gizli">
-  <h2>Ayarlar</h2>
-  <p>Grafik</p>
-  <div id="grafikSatir" class="satir"><button id="grafikEksi" aria-label="Piksel azalt">−</button><span id="grafikYazi">Grafik: Normal</span><button id="grafikArti" aria-label="Piksel artır">+</button></div>
-  <button id="ayarGeriBtn">Geri</button>
 </div>
 
 <div id="durak" class="ekran gizli">

@@ -49,13 +49,11 @@ var SURUM = '0.4.1';
     W = window.innerWidth || 360; H = window.innerHeight || 640;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     var px = dpr * kalite;
-    if (piksel) px = Math.min(px, PIK_PXR[piksel]); // pikselli seviye: düşük çözünürlük, büyütülünce kare kare görünür
     var maxPiksel = 1280 * 800;
     if (W * H * px * px > maxPiksel) px = Math.sqrt(maxPiksel / (W * H));
     PXR = px;
     cv.width = Math.round(W * px); cv.height = Math.round(H * px);
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
-    cv.style.imageRendering = piksel ? 'pixelated' : '';
     ufuk = H * 0.3;
     focal = Math.min(W * 0.9, H * 0.85);
     camH = (H * 0.8 - ufuk) * KAMERA / focal;
@@ -89,12 +87,6 @@ var SURUM = '0.4.1';
     var k0 = JSON.parse(localStorage.getItem('hayattakal_v1'));
     if (k0 && k0.up && k0.up.length === 3) kayit = k0;
   } catch (e) { /* kayıt yok */ }
-  // Grafik seviyesi: 0 normal, 1-4 giderek daha pikselli (çözünürlük üst sınırı)
-  var PIK_ADI = ['Normal', 'Hafif', 'Orta', 'Belirgin', 'Çok pikselli'];
-  var PIK_PXR = [0, 0.8, 0.55, 0.4, 0.25];
-  var piksel = 0;
-  try { piksel = +localStorage.getItem('hayattakal_piksel') || 0; } catch (e) { /* yok say */ }
-  if (piksel < 0 || piksel > 4) piksel = 0;
   function kaydet() { try { localStorage.setItem('hayattakal_v1', JSON.stringify(kayit)); } catch (e) { /* yok say */ } }
 
   var YUK = [
@@ -1049,18 +1041,6 @@ var SURUM = '0.4.1';
   function duraklat() { if (durum === 1) { durum = 2; ekran(elDurak); } }
   function devam() { if (durum === 2) { durum = 1; ekran(null); } }
 
-  function grafikYaz() { $('grafikYazi').textContent = 'Grafik: ' + PIK_ADI[piksel]; }
-  function grafikAyarla(d) {
-    var y = piksel + d;
-    if (y < 0 || y > 4) return;
-    piksel = y;
-    try { localStorage.setItem('hayattakal_piksel', String(piksel)); } catch (e) { /* yok say */ }
-    grafikYaz(); boyutla();
-  }
-  $('grafikEksi').onclick = function () { grafikAyarla(-1); };
-  $('ayarBtn').onclick = function () { elMenu.classList.add('gizli'); $('ayarlar').classList.remove('gizli'); };
-  $('ayarGeriBtn').onclick = function () { $('ayarlar').classList.add('gizli'); elMenu.classList.remove('gizli'); };
-  $('grafikArti').onclick = function () { grafikAyarla(1); };
   $('oynaBtn').onclick = bolumBasla;
   $('sonucBtn').onclick = bolumBasla;
   $('devamBtn').onclick = devam;
@@ -1137,7 +1117,6 @@ var SURUM = '0.4.1';
   // ================= BAŞLAT =================
   var ortamQ = /[?&]ortam=(\d)/.exec(location.search);
   if (ortamQ) ortamKur(+ortamQ[1] % 3);
-  grafikYaz();
   boyutla();
   menuGoster();
   requestAnimationFrame(dongu);
