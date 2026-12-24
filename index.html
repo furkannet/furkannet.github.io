@@ -5798,8 +5798,8 @@ function comoIcinde(x, z){
   const dx = x - CM.x, dz = z - CM.z;
   return Math.abs(c * dx - s * dz) < 1.75 && Math.abs(s * dx + c * dz) < 2.7;
 }
-// 🎯 paintball alanı: otelin önünde, giriş yol tarafında
-const BOYA = {x1: -13.2, x2: -6.2, z1: -131, z2: -117, gz: -124};
+// 🎯 paintball alanı: yolun kenarında, kapısı yola bakar
+const BOYA = {x1: -12.4, x2: -5.2, z1: -101, z2: -87, gz: -94};
 function boyaCitEngel(x, z){
   const alanda = x > BOYA.x1 - 0.3 && x < BOYA.x2 + 0.3 && z > BOYA.z1 - 0.3 && z < BOYA.z2 + 0.3;
   if(!alanda) return false;
@@ -12746,7 +12746,7 @@ scene.add(boyaGroup);
 (function boyaAlaniKur(){
   const cx = (BOYA.x1 + BOYA.x2) / 2, cz = (BOYA.z1 + BOYA.z2) / 2;
   const en = BOYA.x2 - BOYA.x1, boy = BOYA.z2 - BOYA.z1, citM = M(0x4d5a3a);
-  addTo(boyaGroup, B(en, 0.04, boy), M(0x6b7a45), cx, 0.03, cz);
+  addTo(boyaGroup, B(en, 0.04, boy), M(0x6b7a45), cx, 0.31, cz); // kaldırımın üstünde
   addTo(boyaGroup, B(en, 1.6, 0.15), citM, cx, 0.8, BOYA.z1);
   addTo(boyaGroup, B(en, 1.6, 0.15), citM, cx, 0.8, BOYA.z2);
   addTo(boyaGroup, B(0.15, 2.4, boy), citM, BOYA.x1, 1.2, cz);
@@ -16015,7 +16015,7 @@ function rainSoundUpdate(){
 
 /* ================= Güncelleme kontrolü ================= */
 // Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyuncuya "Yenile" uyarısı çıkar.
-const APP_VERSION = '2026-12-24-225428';
+const APP_VERSION = '2026-12-24-230145';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
