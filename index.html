@@ -1278,8 +1278,10 @@ const petalGeo = new THREE.OctahedronGeometry(0.085, 0);
 const flowerStemGeo = new THREE.CylinderGeometry(0.018, 0.022, 0.22, 5);
 
 const swayTreeCrowns = [];
+const AGACLAR = []; // gövdesinden yürüyerek geçilemesin
 function makeNaturalTree(x, z, variant = 0){
   const tg = new THREE.Group();
+  AGACLAR.push(tg);
   tg.position.set(x, 0, z);
   scene.add(tg);
   addBlob(tg, 1.75, 1.75, 0.035); // ağacın altında gerçekçi yumuşak gölge
@@ -1439,11 +1441,8 @@ const garajWallMat = M(0xbab09d), garajRoofMat = M(0x5a3a2a), garajDoorMat = M(0
 const garajDoor = new THREE.Mesh(B(3.5, 2.8, 0.12), garajDoorMat); // iç genişlik kadar: yan boşluk kalmaz
 garajDoor.position.set(18.75, 1.4, -23.5);
 garajGroup.add(garajDoor);
-const garajDoorB = new THREE.Mesh(B(3.5, 2.8, 0.12), garajDoorMat); // arka kapı
-garajDoorB.position.set(18.75, 1.4, -18.5);
-garajGroup.add(garajDoorB);
-// yan duvarlar: ön ve arka taraf açık, araba iki taraftan girebilsin
-[[B(0.15, 2.8, 5.0), 16.925, 1.4, -21], [B(0.15, 2.8, 5.0), 20.575, 1.4, -21]]
+// yan ve arka duvarlar: tek giriş öndeki kapı
+[[B(0.15, 2.8, 5.0), 16.925, 1.4, -21], [B(0.15, 2.8, 5.0), 20.575, 1.4, -21], [B(3.8, 2.8, 0.15), 18.75, 1.4, -18.5]]
   .forEach(([geo, x, y, z]) => {
     const w = new THREE.Mesh(geo, garajWallMat);
     w.position.set(x, y, z);
@@ -5797,10 +5796,23 @@ function comoIcinde(x, z){
   const dx = x - CM.x, dz = z - CM.z;
   return Math.abs(c * dx - s * dz) < 1.75 && Math.abs(s * dx + c * dz) < 2.7;
 }
+// ağaç gövdesi ve garaj duvarları (ön kapı açık)
+function agacGarajEngel(x, z){
+  if(garajGroup.visible){
+    if(z > -23.6 && z < -18.3 && (Math.abs(x - 16.925) < 0.3 || Math.abs(x - 20.575) < 0.3)) return true;
+    if(x > 16.7 && x < 20.8 && Math.abs(z + 18.5) < 0.3) return true;
+  }
+  for(let i = 0; i < AGACLAR.length; i++){
+    const a = AGACLAR[i].position, dx = x - a.x, dz = z - a.z;
+    if(dx * dx + dz * dz < 0.2) return true;
+  }
+  return false;
+}
 // kaldırımlar ve geçit dışında yürünemez; tezgâh ve satıcı engel
 function free(x, z){
   // içeride kaldıysa (ör. dükkân üstüne park edildiyse) çıkabilsin diye yalnızca dışarıdan giriş engellenir
   if(!CM.driving && comoIcinde(x, z) && !comoIcinde(P.x, P.z)) return false;
+  if(agacGarajEngel(x, z) && !agacGarajEngel(P.x, P.z)) return false; // sıkışırsa çıkabilsin
   if(x < -74 || x > 158 || z < -195 || z > 10) return false; // genişletilmiş harita ve deniz sınırları
   // Deniz alanında (x > 54.5) hem iskelede/adada yürünebilir hem de denize girip yüzülebilir! (Yalnızca z: -150..+10 sahil-deniz şeridi içinde)
   if(x > 54.5 && (z < -150 || z > 10)) return false;
@@ -9104,12 +9116,9 @@ function updateSky(){
 }
 // garaj kapısı: araba garaja yaklaşınca ya da biz yürüyüp gelince açılır; içeriden çıkınca kapanır
 function garajDoorUpdate(){
-  const inside = P.x > 17.0 && P.x < 20.5 && P.z > -23.5 && P.z < -18.65;
-  for(const [door, cz] of [[garajDoor, -23.5], [garajDoorB, -18.5]]){
-    const nearCar = C.driving && Math.hypot(C.x - 18.75, C.z - cz) < 4;
-    const nearFoot = !D.driving && !C.driving && !inside && Math.hypot(P.x - 18.75, P.z - cz) < 4;
-    door.position.y = nearCar || nearFoot ? 4.2 : 1.4;
-  }
+  const nearCar = C.driving && Math.hypot(C.x - 18.75, C.z + 23.5) < 4;
+  const nearFoot = !D.driving && !C.driving && Math.hypot(P.x - 18.75, P.z + 23.5) < 3.5;
+  garajDoor.position.y = nearCar || nearFoot ? 4.2 : 1.4;
 }
 let clockKey = '';
 function drawClock(){
@@ -9522,6 +9531,7 @@ function spawnOwnedCar(){
 function carFree(x, z){
   if(x < -74 || x > 53.8 || z < -195 || z > 10) return false;
   if(x > 10.3 && x < 15.6 && z > -25.3 && z < -18.7) return false; // ev binası
+  if(x > 16.85 && x < 20.65 && z > -18.9 && z < -18.1 && garajGroup.visible) return false; // garaj arka duvarı
   if(x > 16.85 && x < 20.65 && z > -23.5 && z < -18.5) return x > 17.0 && x < 20.5; // garaj duvarları
   return true; // sağ ve sol çimli alanlar + kumsal sahil sürülebilir
 }
@@ -15923,7 +15933,7 @@ function rainSoundUpdate(){
 
 /* ================= Güncelleme kontrolü ================= */
 // Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyuncuya "Yenile" uyarısı çıkar.
-const APP_VERSION = '2026-12-24-221422';
+const APP_VERSION = '2026-12-24-222255';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
