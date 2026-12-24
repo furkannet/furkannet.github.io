@@ -5799,12 +5799,12 @@ function comoIcinde(x, z){
   return Math.abs(c * dx - s * dz) < 1.75 && Math.abs(s * dx + c * dz) < 2.7;
 }
 // 🎯 paintball alanı: yolun kenarında, kapısı yola bakar
-const BOYA = {x1: -12.4, x2: -5.2, z1: -101, z2: -87, gz: -94};
+const BOYA = {x1: 8, x2: 15.5, z1: -112, z2: -76, gz: -94}; // yolun karşısı: gz'nin bir yanı Kolay, öbür yanı Zor
 function boyaCitEngel(x, z){
   const alanda = x > BOYA.x1 - 0.3 && x < BOYA.x2 + 0.3 && z > BOYA.z1 - 0.3 && z < BOYA.z2 + 0.3;
   if(!alanda) return false;
-  if(Math.abs(z - BOYA.z1) < 0.3 || Math.abs(z - BOYA.z2) < 0.3 || Math.abs(x - BOYA.x1) < 0.3) return true;
-  return Math.abs(x - BOYA.x2) < 0.3 && Math.abs(z - BOYA.gz) > 1.5;
+  if(Math.abs(z - BOYA.z1) < 0.3 || Math.abs(z - BOYA.z2) < 0.3 || Math.abs(x - BOYA.x2) < 0.3) return true;
+  return Math.abs(x - BOYA.x1) < 0.3 && Math.abs(z - BOYA.gz) > 1.5;
 }
 // ağaç gövdesi ve garaj duvarları (ön kapı açık)
 function agacGarajEngel(x, z){
@@ -9540,6 +9540,7 @@ function spawnOwnedCar(){
 // kendi arabamız: fiziği basit, trafik arabalarına çarpınca can gider
 // evin koridoru ve bahçesi de sürülebilir; garajın içi açık, duvarları geçilmez
 function carFree(x, z){
+  if(x > BOYA.x1 - 0.8 && x < BOYA.x2 + 0.8 && z > BOYA.z1 - 0.8 && z < BOYA.z2 + 0.8) return false; // paintball alanı
   if(x < -74 || x > 53.8 || z < -195 || z > 10) return false;
   if(x > 10.3 && x < 15.6 && z > -25.3 && z < -18.7) return false; // ev binası
   if(x > 16.85 && x < 20.65 && z > -18.9 && z < -18.1 && garajGroup.visible) return false; // garaj arka duvarı
@@ -12749,28 +12750,36 @@ scene.add(boyaGroup);
   addTo(boyaGroup, B(en, 0.04, boy), M(0x6b7a45), cx, 0.31, cz); // kaldırımın üstünde
   addTo(boyaGroup, B(en, 1.6, 0.15), citM, cx, 0.8, BOYA.z1);
   addTo(boyaGroup, B(en, 1.6, 0.15), citM, cx, 0.8, BOYA.z2);
-  addTo(boyaGroup, B(0.15, 2.4, boy), citM, BOYA.x1, 1.2, cz);
+  addTo(boyaGroup, B(0.15, 2.4, boy), citM, BOYA.x2, 1.2, cz);
   const yanBoy = boy / 2 - 1.5;
-  addTo(boyaGroup, B(0.15, 1.0, yanBoy), citM, BOYA.x2, 0.5, BOYA.z1 + yanBoy / 2);
-  addTo(boyaGroup, B(0.15, 1.0, yanBoy), citM, BOYA.x2, 0.5, BOYA.z2 - yanBoy / 2);
-  const tabela = tex(256, 64, (g, w, h) => {
-    g.fillStyle = '#581c87'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#fde047'; g.font = 'bold 34px sans-serif';
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('🎯 PAINTBALL', w / 2, h / 2 + 2);
-  });
-  [BOYA.gz - 1.5, BOYA.gz + 1.5].forEach(z => addTo(boyaGroup, B(0.14, 2.8, 0.14), citM, BOYA.x2, 1.4, z));
-  const yazi = addTo(boyaGroup, new THREE.PlaneGeometry(3, 0.75), new THREE.MeshBasicMaterial({map: tabela, side: THREE.DoubleSide}), BOYA.x2, 2.9, BOYA.gz);
-  yazi.rotation.y = Math.PI / 2;
+  addTo(boyaGroup, B(0.15, 1.0, yanBoy), citM, BOYA.x1, 0.5, BOYA.z1 + yanBoy / 2);
+  addTo(boyaGroup, B(0.15, 1.0, yanBoy), citM, BOYA.x1, 0.5, BOYA.z2 - yanBoy / 2);
+  const tabela = (yazi, renk, x, y, z) => {
+    const t = tex(256, 64, (g, w, h) => {
+      g.fillStyle = renk; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#ffffff'; g.font = 'bold 34px sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(yazi, w / 2, h / 2 + 2);
+    });
+    const m = addTo(boyaGroup, new THREE.PlaneGeometry(3, 0.75), new THREE.MeshBasicMaterial({map: t, side: THREE.DoubleSide}), x, y, z);
+    m.rotation.y = -Math.PI / 2; // yola bakar
+  };
+  [BOYA.gz - 1.5, BOYA.gz + 1.5].forEach(z => addTo(boyaGroup, B(0.14, 2.8, 0.14), citM, BOYA.x1, 1.4, z));
+  tabela('🎯 PAINTBALL', '#581c87', BOYA.x1, 2.9, BOYA.gz);
+  tabela('KOLAY +1', '#15803d', BOYA.x2 - 0.1, 2.8, (BOYA.gz + BOYA.z2) / 2);
+  tabela('ZOR +3', '#b91c1c', BOYA.x2 - 0.1, 2.8, (BOYA.gz + BOYA.z1) / 2);
 })();
-const boyaHedefler = [0xef4444, 0x3b82f6, 0xfacc15, 0xf97316, 0xec4899].map((renk, i) => {
+// ilk 4 hedef kolay (büyük, yavaş), son 5 hedef zor (küçük, hızlı)
+const boyaHedefler = [0x22c55e, 0x3b82f6, 0x22c55e, 0x3b82f6, 0xef4444, 0xf97316, 0xef4444, 0xf97316, 0xef4444].map((renk, i) => {
+  const zor = i >= 4, n = zor ? i - 4 : i;
   const g = new THREE.Group();
   addTo(g, B(0.15, 1.0, 0.7), M(renk), 0, 0.9, 0);
   addTo(g, GEO.head, M(renk), 0, 1.65, 0);
   addTo(g, B(0.08, 0.5, 0.08), M(0x444444), 0, 0.25, 0);
-  g.position.set(BOYA.x1 + 0.9 + (i % 3) * 1.1, 0, BOYA.z1 + 1.8 + i * 2.6);
+  g.scale.setScalar(zor ? 0.65 : 1.25);
+  g.position.set(BOYA.x1 + 3.5 + (n % 3) * 1.4, 0.31, zor ? BOYA.gz - 4 - n * 3.4 : BOYA.gz + 4 + n * 3.6);
   boyaGroup.add(g);
-  return {g, z0: g.position.z, faz: i * 1.3, hiz: 1 + (i % 3) * 0.45, yok: 0};
+  return {g, zor, z0: g.position.z, faz: i * 1.3, hiz: zor ? 2.4 + (n % 3) * 0.6 : 0.6 + (n % 3) * 0.2, gen: zor ? 2.8 : 1.4, yok: 0};
 });
 const boyaLekeGeo = new THREE.SphereGeometry(0.11, 6, 4);
 const boyaRenkleri = [0x22c55e, 0xa855f7, 0x06b6d4].map(c => new THREE.MeshBasicMaterial({color: c}));
@@ -12793,8 +12802,8 @@ $('boyaBtn').onpointerdown = () => {
   const h = boyaHedefler.find(t => t.g === vurus.object.parent && t.yok <= 0);
   if(h){
     h.yok = 1.5; h.g.visible = false; leke.visible = false;
-    boyaPuan++;
-    flash('🎯 Vurdun! Puan: ' + boyaPuan, '#d8b4fe');
+    boyaPuan += h.zor ? 3 : 1;
+    flash('🎯 ' + (h.zor ? 'Zor hedef +3' : 'Vurdun +1') + ' · Puan: ' + boyaPuan, '#d8b4fe');
   }
 };
 function boyaGuncelle(dt){
@@ -12806,7 +12815,7 @@ function boyaGuncelle(dt){
   boyaBekle -= dt; boyaSaat += dt;
   for(let i = 0; i < boyaHedefler.length; i++){
     const h = boyaHedefler[i];
-    h.g.position.z = Math.max(BOYA.z1 + 0.6, Math.min(BOYA.z2 - 0.6, h.z0 + Math.sin(boyaSaat * h.hiz + h.faz) * 2.2));
+    h.g.position.z = Math.max(BOYA.z1 + 0.6, Math.min(BOYA.z2 - 0.6, h.z0 + Math.sin(boyaSaat * h.hiz + h.faz) * h.gen));
     if(h.yok > 0){ h.yok -= dt; if(h.yok <= 0) h.g.visible = true; }
   }
 }
@@ -16015,7 +16024,7 @@ function rainSoundUpdate(){
 
 /* ================= Güncelleme kontrolü ================= */
 // Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyuncuya "Yenile" uyarısı çıkar.
-const APP_VERSION = '2026-12-24-230145';
+const APP_VERSION = '2026-12-24-230410';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
