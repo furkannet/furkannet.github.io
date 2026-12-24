@@ -16023,8 +16023,8 @@ function rainSoundUpdate(){
 }
 
 /* ================= Güncelleme kontrolü ================= */
-// Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyuncuya "Yenile" uyarısı çıkar.
-const APP_VERSION = '2026-12-24-230410';
+// Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyun kendiliğinden yenilenir.
+const APP_VERSION = '2026-12-24-231221';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
@@ -16052,27 +16052,30 @@ function showUpdateBanner(){
   bar.appendChild(btn); bar.appendChild(later);
   document.body.appendChild(bar);
 }
-async function checkUpdate(first){
+async function checkUpdate(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), {cache: 'no-store'});
     if(!r.ok) return;
     const v = (await r.json()).version;
     if(v && v !== APP_VERSION){
       latestVersion = v;
-      // oyun yeni açıldıysa uyarı beklemeden kendiliğinden yeniler (bir kez; sonsuz döngüyü önler)
-      // her sürüm için tek deneme (sessionStorage): sunucu henüz eski dosyayı veriyorsa sonsuz döngüye girmez
-      let tried = false;
-      try{ tried = sessionStorage.getItem('upd_tried') === v; if(first === true && !tried) sessionStorage.setItem('upd_tried', v); }catch(e){}
-      if(first === true && !tried) reloadToLatest();
+      // sormadan hemen yenile; sunucu hâlâ eski dosyayı veriyorsa en çok 4 kez dener, sonra düğme çıkar (sonsuz döngü olmasın)
+      let n = 4;
+      try{
+        const [tv, tn] = (sessionStorage.getItem('upd_tried') || '').split('|');
+        n = tv === v ? (+tn || 0) : 0;
+        if(n < 4) sessionStorage.setItem('upd_tried', v + '|' + (n + 1));
+      }catch(e){}
+      if(n < 4) reloadToLatest();
       else showUpdateBanner();
     }
   }catch(e){} // çevrimdışıysa sessizce geç
 }
 // adres çubuğundaki ?v=... yalnızca önbellek kırıcıydı; çalışan sürümü yanıltmasın diye temizle
 if(location.search.includes('v=')) { try{ history.replaceState(null, '', location.pathname); }catch(e){} }
-setInterval(checkUpdate, 60 * 1000);
+setInterval(checkUpdate, 10 * 1000);
 document.addEventListener('visibilitychange', () => { if(!document.hidden) checkUpdate(); });
-setTimeout(() => checkUpdate(true), 800);
+setTimeout(checkUpdate, 800);
 
 /* ================= Tam ekran ================= */
 (function(){
