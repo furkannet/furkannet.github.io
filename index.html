@@ -8059,6 +8059,7 @@ function rebuildPlayer(){
   if(pArmR && typeof heldThird !== 'undefined'){
     Object.values(heldThird).forEach(m => pArmR.add(m));
     if(typeof heldDetectorThird !== 'undefined' && heldDetectorThird) pArmR.add(heldDetectorThird);
+    if(typeof boyaTabancaThird !== 'undefined') pArmR.add(boyaTabancaThird);
   }
 }
 function renderChar(){
@@ -8872,6 +8873,8 @@ canvas.addEventListener('pointerup', e => {
   const r = canvas.getBoundingClientRect();
   ptr.x = ((e.clientX - r.left) / r.width) * 2 - 1;
   ptr.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  // paintball alanında dokunmak/tıklamak = o noktaya ateş
+  if(boyaAlanda()){ boyaAtes(ptr); return; }
   ray.setFromCamera(ptr, camera);
   // saate dokunmak = saati söyle
   if(ray.intersectObject(clockMesh, false).length){ sayTime(); return; }
@@ -12841,10 +12844,10 @@ const boyaRay = new THREE.Raycaster(), boyaOrta = new THREE.Vector2(0, 0);
 let boyaSira = 0, boyaBekle = 0, boyaSaat = 0;
 const boyaAlanda = () => !C.driving && !D.driving && P.x > BOYA.x1 && P.x < BOYA.atis && P.z > BOYA.z1 && P.z < BOYA.z2;
 const boyaAdamYakin = () => !C.driving && !D.driving && Math.hypot(P.x - BOYA_ADAM_AT.x, P.z - BOYA_ADAM_AT.z) < 3;
-$('boyaBtn').onpointerdown = () => {
+function boyaAtes(nokta){
   if(!active() || boyaBekle > 0 || !boyaAlanda()) return;
   boyaBekle = 0.25;
-  boyaRay.setFromCamera(boyaOrta, camera);
+  boyaRay.setFromCamera(nokta, camera);
   const vurus = boyaRay.intersectObject(boyaGroup, true)[0];
   if(!vurus) return;
   const leke = boyaLekeler[boyaSira++ % boyaLekeler.length];
@@ -12856,7 +12859,8 @@ $('boyaBtn').onpointerdown = () => {
     save();
     flash('🎯 ' + (h.zor ? 'Zor hedef +3' : 'Vurdun +1') + ' · Puan: ' + S.boyaPuan, '#d8b4fe');
   }
-};
+}
+$('boyaBtn').onpointerdown = () => boyaAtes(boyaOrta);
 $('boyaSatBtn').onclick = () => {
   const puan = S.boyaPuan || 0;
   if(!active() || !boyaAdamYakin()) return;
@@ -15405,6 +15409,26 @@ heldDetectorFirst.position.set(0.34, -0.46, -0.55);
 heldDetectorFirst.visible = false;
 camera.add(heldDetectorFirst);
 
+function makeBoyaTabanca(){
+  const g = new THREE.Group();
+  const siyah = M(0x23262b), mor = M(0x7e22ce);
+  addTo(g, B(0.09, 0.12, 0.34), siyah, 0, 0, 0);                  // gövde
+  addTo(g, new THREE.CylinderGeometry(0.028, 0.028, 0.34, 8).rotateX(Math.PI / 2), M(0x6b7178), 0, 0.02, -0.32); // namlu
+  addTo(g, new THREE.SphereGeometry(0.085, 10, 6), mor, 0, 0.14, -0.02).scale.set(1, 0.9, 1.4); // boya haznesi
+  addTo(g, B(0.065, 0.19, 0.08), siyah, 0, -0.14, 0.1);           // kabza
+  addTo(g, new THREE.CylinderGeometry(0.05, 0.05, 0.22, 8).rotateX(Math.PI / 2), mor, 0, -0.06, 0.24); // gaz tüpü
+  return g;
+}
+const boyaTabancaThird = makeBoyaTabanca();
+boyaTabancaThird.position.set(0, -0.55, 0.15);
+boyaTabancaThird.rotation.x = -Math.PI / 2;
+boyaTabancaThird.visible = false;
+pArmR.add(boyaTabancaThird);
+const boyaTabancaFirst = makeBoyaTabanca();
+boyaTabancaFirst.position.set(0.28, -0.26, -0.6);
+boyaTabancaFirst.visible = false;
+camera.add(boyaTabancaFirst);
+
 scene.add(camera);
 function isHoldingDetectorNow(){
   if(C.driving || D.driving || CM.driving || (typeof BOAT !== 'undefined' && BOAT.driving) || (typeof YACHT !== 'undefined' && YACHT.driving) || (typeof HELI !== 'undefined' && HELI.flying)) return false;
@@ -15416,7 +15440,11 @@ function isHoldingDetectorNow(){
 function updateHeldGun(){
   const detOn = isHoldingDetectorNow();
   const w = S.hand;
-  const held = !detOn && !!w && w.id !== 'sarjor' && !C.driving && !D.driving && !CM.driving;
+  const boyada = boyaAlanda();
+  boyaTabancaThird.visible = boyada && thirdPerson;
+  boyaTabancaFirst.visible = boyada && !thirdPerson;
+  boyaTabancaFirst.position.z = -0.6 + Math.max(0, boyaBekle) * 0.35; // geri tepme
+  const held = !boyada && !detOn && !!w && w.id !== 'sarjor' && !C.driving && !D.driving && !CM.driving;
   HELD_KINDS.forEach(kind => {
     const on = held && w.id === kind;
     heldThird[kind].visible = on && thirdPerson;
@@ -16087,7 +16115,7 @@ function rainSoundUpdate(){
 
 /* ================= Güncelleme kontrolü ================= */
 // Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyun kendiliğinden yenilenir.
-const APP_VERSION = '2026-12-24-231956';
+const APP_VERSION = '2026-12-24-232241';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
