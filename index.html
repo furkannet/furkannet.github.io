@@ -178,6 +178,7 @@ button small{font-size:9px;margin-top:0}
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="boyaNisan" style="display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:3;font:700 30px sans-serif;color:#fff;text-shadow:0 0 4px #000">+</div>
 <div id="vignette"></div>
 
 <div id="stats" class="panel"></div>
@@ -228,6 +229,7 @@ button small{font-size:9px;margin-top:0}
 </div>
 <div id="rightPad">
 <button id="pay" style="display:none">💵 Maaş Öde</button>
+<button id="boyaBtn" style="display:none;background:#7e22ce;border-color:#d8b4fe;font-weight:700">🎯 Boya At</button>
 <button id="carBtn" style="display:none">🚗 Bin (E)</button>
 <button id="motoBtn" style="display:none;background:#991b1b;border-color:#f87171;font-weight:700">🏍️ Motora Bin (E)</button>
 <button id="carExit" style="display:none">🚪 İn (E)</button>
@@ -5796,6 +5798,14 @@ function comoIcinde(x, z){
   const dx = x - CM.x, dz = z - CM.z;
   return Math.abs(c * dx - s * dz) < 1.75 && Math.abs(s * dx + c * dz) < 2.7;
 }
+// 🎯 paintball alanı: otelin önünde, giriş yol tarafında
+const BOYA = {x1: -13.2, x2: -6.2, z1: -131, z2: -117, gz: -124};
+function boyaCitEngel(x, z){
+  const alanda = x > BOYA.x1 - 0.3 && x < BOYA.x2 + 0.3 && z > BOYA.z1 - 0.3 && z < BOYA.z2 + 0.3;
+  if(!alanda) return false;
+  if(Math.abs(z - BOYA.z1) < 0.3 || Math.abs(z - BOYA.z2) < 0.3 || Math.abs(x - BOYA.x1) < 0.3) return true;
+  return Math.abs(x - BOYA.x2) < 0.3 && Math.abs(z - BOYA.gz) > 1.5;
+}
 // ağaç gövdesi ve garaj duvarları (ön kapı açık)
 function agacGarajEngel(x, z){
   if(garajGroup.visible){
@@ -5813,6 +5823,7 @@ function free(x, z){
   // içeride kaldıysa (ör. dükkân üstüne park edildiyse) çıkabilsin diye yalnızca dışarıdan giriş engellenir
   if(!CM.driving && comoIcinde(x, z) && !comoIcinde(P.x, P.z)) return false;
   if(agacGarajEngel(x, z) && !agacGarajEngel(P.x, P.z)) return false; // sıkışırsa çıkabilsin
+  if(boyaCitEngel(x, z) && !boyaCitEngel(P.x, P.z)) return false;
   if(x < -74 || x > 158 || z < -195 || z > 10) return false; // genişletilmiş harita ve deniz sınırları
   // Deniz alanında (x > 54.5) hem iskelede/adada yürünebilir hem de denize girip yüzülebilir! (Yalnızca z: -150..+10 sahil-deniz şeridi içinde)
   if(x > 54.5 && (z < -150 || z > 10)) return false;
@@ -12729,8 +12740,79 @@ function mevsimGuncelle(dt){
   const anahtar = m * 100 + Math.round(karOrt * 50);
   if(anahtar !== sonMevsimAnahtar){ sonMevsimAnahtar = anahtar; mevsimRenkUygula(m); }
 }
+// 🎯 PAINTBALL: çitli alan, sağa sola giden hedefler, ekranın ortasına boya atışı
+const boyaGroup = new THREE.Group();
+scene.add(boyaGroup);
+(function boyaAlaniKur(){
+  const cx = (BOYA.x1 + BOYA.x2) / 2, cz = (BOYA.z1 + BOYA.z2) / 2;
+  const en = BOYA.x2 - BOYA.x1, boy = BOYA.z2 - BOYA.z1, citM = M(0x4d5a3a);
+  addTo(boyaGroup, B(en, 0.04, boy), M(0x6b7a45), cx, 0.03, cz);
+  addTo(boyaGroup, B(en, 1.6, 0.15), citM, cx, 0.8, BOYA.z1);
+  addTo(boyaGroup, B(en, 1.6, 0.15), citM, cx, 0.8, BOYA.z2);
+  addTo(boyaGroup, B(0.15, 2.4, boy), citM, BOYA.x1, 1.2, cz);
+  const yanBoy = boy / 2 - 1.5;
+  addTo(boyaGroup, B(0.15, 1.0, yanBoy), citM, BOYA.x2, 0.5, BOYA.z1 + yanBoy / 2);
+  addTo(boyaGroup, B(0.15, 1.0, yanBoy), citM, BOYA.x2, 0.5, BOYA.z2 - yanBoy / 2);
+  const tabela = tex(256, 64, (g, w, h) => {
+    g.fillStyle = '#581c87'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fde047'; g.font = 'bold 34px sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('🎯 PAINTBALL', w / 2, h / 2 + 2);
+  });
+  [BOYA.gz - 1.5, BOYA.gz + 1.5].forEach(z => addTo(boyaGroup, B(0.14, 2.8, 0.14), citM, BOYA.x2, 1.4, z));
+  const yazi = addTo(boyaGroup, new THREE.PlaneGeometry(3, 0.75), new THREE.MeshBasicMaterial({map: tabela, side: THREE.DoubleSide}), BOYA.x2, 2.9, BOYA.gz);
+  yazi.rotation.y = Math.PI / 2;
+})();
+const boyaHedefler = [0xef4444, 0x3b82f6, 0xfacc15, 0xf97316, 0xec4899].map((renk, i) => {
+  const g = new THREE.Group();
+  addTo(g, B(0.15, 1.0, 0.7), M(renk), 0, 0.9, 0);
+  addTo(g, GEO.head, M(renk), 0, 1.65, 0);
+  addTo(g, B(0.08, 0.5, 0.08), M(0x444444), 0, 0.25, 0);
+  g.position.set(BOYA.x1 + 0.9 + (i % 3) * 1.1, 0, BOYA.z1 + 1.8 + i * 2.6);
+  boyaGroup.add(g);
+  return {g, z0: g.position.z, faz: i * 1.3, hiz: 1 + (i % 3) * 0.45, yok: 0};
+});
+const boyaLekeGeo = new THREE.SphereGeometry(0.11, 6, 4);
+const boyaRenkleri = [0x22c55e, 0xa855f7, 0x06b6d4].map(c => new THREE.MeshBasicMaterial({color: c}));
+const boyaLekeler = [];
+for(let i = 0; i < 16; i++){
+  const m = new THREE.Mesh(boyaLekeGeo, boyaRenkleri[i % 3]);
+  m.visible = false; scene.add(m); boyaLekeler.push(m);
+}
+const boyaRay = new THREE.Raycaster(), boyaOrta = new THREE.Vector2(0, 0);
+let boyaSira = 0, boyaPuan = 0, boyaBekle = 0, boyaSaat = 0;
+const boyaAlanda = () => !C.driving && !D.driving && P.x > BOYA.x1 && P.x < BOYA.x2 && P.z > BOYA.z1 && P.z < BOYA.z2;
+$('boyaBtn').onpointerdown = () => {
+  if(!active() || boyaBekle > 0 || !boyaAlanda()) return;
+  boyaBekle = 0.25;
+  boyaRay.setFromCamera(boyaOrta, camera);
+  const vurus = boyaRay.intersectObject(boyaGroup, true)[0];
+  if(!vurus) return;
+  const leke = boyaLekeler[boyaSira++ % boyaLekeler.length];
+  leke.position.copy(vurus.point); leke.visible = true;
+  const h = boyaHedefler.find(t => t.g === vurus.object.parent && t.yok <= 0);
+  if(h){
+    h.yok = 1.5; h.g.visible = false; leke.visible = false;
+    boyaPuan++;
+    flash('🎯 Vurdun! Puan: ' + boyaPuan, '#d8b4fe');
+  }
+};
+function boyaGuncelle(dt){
+  const icerde = boyaAlanda();
+  disp('boyaBtn', icerde ? '' : 'none');
+  if(icerde) txt('boyaBtn', '🎯 Boya At · ' + boyaPuan);
+  disp('boyaNisan', icerde ? 'block' : 'none');
+  if(Math.abs(P.x - BOYA.x2) > 30 || Math.abs(P.z - BOYA.gz) > 30) return; // uzaktayken hedefleri oynatma
+  boyaBekle -= dt; boyaSaat += dt;
+  for(let i = 0; i < boyaHedefler.length; i++){
+    const h = boyaHedefler[i];
+    h.g.position.z = Math.max(BOYA.z1 + 0.6, Math.min(BOYA.z2 - 0.6, h.z0 + Math.sin(boyaSaat * h.hiz + h.faz) * 2.2));
+    if(h.yok > 0){ h.yok -= dt; if(h.yok <= 0) h.g.visible = true; }
+  }
+}
 function updateAtmosphericVisuals(dt){
   mevsimGuncelle(dt);
+  boyaGuncelle(dt);
   const nowS = performance.now() * 0.001;
   seaTex.offset.set((nowS * 0.018) % 1, (nowS * 0.006) % 1);
   pondTex.offset.set((nowS * 0.012) % 1, (Math.sin(nowS * 0.5) * 0.03));
@@ -15933,7 +16015,7 @@ function rainSoundUpdate(){
 
 /* ================= Güncelleme kontrolü ================= */
 // Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyuncuya "Yenile" uyarısı çıkar.
-const APP_VERSION = '2026-12-24-222255';
+const APP_VERSION = '2026-12-24-225428';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
