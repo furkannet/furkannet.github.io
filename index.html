@@ -5791,8 +5791,16 @@ const nearCounter = () => {
 const nearVendor = () => Math.hypot(P.x - VENDOR_AT.x, P.z - VENDOR_AT.z) < 3;
 const canWork = () => active() && nearCounter() && shutterOpen;
 
+// çiğ köfteci dükkânının kapladığı alan (dükkân döndüğünde/taşındığında birlikte döner)
+function comoIcinde(x, z){
+  const r = CM.h + Math.PI, c = Math.cos(r), s = Math.sin(r);
+  const dx = x - CM.x, dz = z - CM.z;
+  return Math.abs(c * dx - s * dz) < 1.75 && Math.abs(s * dx + c * dz) < 2.7;
+}
 // kaldırımlar ve geçit dışında yürünemez; tezgâh ve satıcı engel
 function free(x, z){
+  // içeride kaldıysa (ör. dükkân üstüne park edildiyse) çıkabilsin diye yalnızca dışarıdan giriş engellenir
+  if(!CM.driving && comoIcinde(x, z) && !comoIcinde(P.x, P.z)) return false;
   if(x < -74 || x > 158 || z < -195 || z > 10) return false; // genişletilmiş harita ve deniz sınırları
   // Deniz alanında (x > 54.5) hem iskelede/adada yürünebilir hem de denize girip yüzülebilir! (Yalnızca z: -150..+10 sahil-deniz şeridi içinde)
   if(x > 54.5 && (z < -150 || z > 10)) return false;
@@ -15915,7 +15923,7 @@ function rainSoundUpdate(){
 
 /* ================= Güncelleme kontrolü ================= */
 // Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyuncuya "Yenile" uyarısı çıkar.
-const APP_VERSION = '2026-12-24-204245';
+const APP_VERSION = '2026-12-24-221422';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
