@@ -938,7 +938,7 @@ const skyTex = (top, bottom) => tex(4, 256, (g, w, h) => {
 const SKY_DUSK = skyTex('#1d2a44', '#e0906a');
 const SKY_RAIN = skyTex('#0f1520', '#3a4657');
 const FOG_DUSK = 0xc78a6a, FOG_RAIN = 0x3a4657;
-const SKY_DAY = skyTex('#5aa9e6', '#cfe9ff'), SKY_NIGHT = skyTex('#02040a', '#0a1020');
+const SKY_DAY = skyTex('#3d8ad6', '#d6ecff'), SKY_NIGHT = skyTex('#02040a', '#0a1020');
 const FOG_DAY = 0xbfe0f5, FOG_NIGHT = 0x030509;
 scene.background = SKY_DUSK;
 scene.fog = new THREE.Fog(FOG_DUSK, 48, 175);
@@ -969,10 +969,10 @@ skyFx.visible = false;
 scene.add(skyFx);
 camera.rotation.order = 'YXZ';
 
-const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x3b3024, 0.75);
+const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x4a3b2a, 0.85);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffd7a6, 0.9);
-sun.position.set(-8, 14, 0);
+const sun = new THREE.DirectionalLight(0xffe0b5, 1.15);
+sun.position.set(-8, 14, 5);
 sun.target.position.set(2, 0, -12);
 scene.add(sun);
 scene.add(sun.target);
@@ -1434,7 +1434,7 @@ const fenceMat = M(0x8d6e4b);
 const garajGroup = new THREE.Group();
 garajGroup.visible = false;
 scene.add(garajGroup);
-const garajWallMat = M(0xd9d4c7), garajRoofMat = M(0x5a3a2a), garajDoorMat = M(0x7b8794);
+const garajWallMat = M(0xbab09d), garajRoofMat = M(0x5a3a2a), garajDoorMat = M(0x7b8794);
 // garaj kapısı: araba yaklaşınca yukarı kalkar
 const garajDoor = new THREE.Mesh(B(3.5, 2.8, 0.12), garajDoorMat); // iç genişlik kadar: yan boşluk kalmaz
 garajDoor.position.set(18.75, 1.4, -23.5);
@@ -2079,7 +2079,7 @@ pgPivot.position.set(-2.8, 0.2, -1.2);
 playground.add(pgPivot);
 
 // dünyanın çevresindeki duvar (doğu kenarında z: -150..+10 sahil ve denize açık bırakıldı)
-const wallMat = M(0x8a7f74);
+const wallMat = M(0x856f5e);
 [[B(0.3, 3, 212), -75, -94], [B(0.3, 3, 46), 49, -173],   // batı duvarı ve doğunun yalnızca kuzey köşesi
  [B(130, 3, 0.3), -10, -196], [B(130, 3, 0.3), -10, 12]   // kuzey ve güney
 ].forEach(([geo, x, z]) => {
@@ -2270,7 +2270,7 @@ stall.add(clockMesh);
 const restaurantFacade = new THREE.Group();
 restaurantFacade.visible = false;
 stall.add(restaurantFacade);
-const restWallM = M(0xfdf6e2), restRoofM = M(0x8b1e1e), restTrimM = M(0xd97706), restFloorM = M(0xe5dec9);
+const restWallM = M(0xe0cda6), restRoofM = M(0x8b1e1e), restTrimM = M(0xd97706), restFloorM = M(0xe5dec9);
 const restGlassM = new THREE.MeshLambertMaterial({color: 0xaee6ff, transparent: true, opacity: 0.24, side: THREE.DoubleSide});
 [
   // Geniş restoran iç zemini (müşteri bekleme & yemek salonu dahil)
@@ -2729,7 +2729,7 @@ const groceryMarketGroup = new THREE.Group();
 groceryMarketGroup.position.set(GROCERY_POS.x, 0.3, GROCERY_POS.z);
 scene.add(groceryMarketGroup);
 addRectShadow(groceryMarketGroup, 4.4, 5.8, 0, 0, 0.02);
-addTo(groceryMarketGroup, B(3.6, 3.3, 5.2), M(0xfef9c3), 0, 1.65, 0);        // krem/sarı market binası
+addTo(groceryMarketGroup, B(3.6, 3.3, 5.2), M(0xd9c79a), 0, 1.65, 0);        // krem/sarı market binası
 addTo(groceryMarketGroup, B(3.9, 0.35, 5.5), M(0x16a34a), 0, 3.45, 0);       // yeşil market çatısı
 addTo(groceryMarketGroup, B(0.8, 0.22, 5.2), M(0x22c55e), 2.1, 2.75, 0);     // ön tente
 addTo(groceryMarketGroup, B(0.08, 2.1, 1.5), M(0x38bdf8), 1.81, 1.25, -1.4); // sol vitrin camı
@@ -2763,7 +2763,7 @@ const hospitalGroup = new THREE.Group();
 hospitalGroup.position.set(HOSPITAL_POS.x, 0.3, HOSPITAL_POS.z);
 scene.add(hospitalGroup);
 addRectShadow(hospitalGroup, 4.6, 6.2, 0, 0, 0.02);
-addTo(hospitalGroup, B(3.8, 4.4, 5.6), M(0xf8fafc), 0, 2.2, 0);              // beyaz hastane binası
+addTo(hospitalGroup, B(3.8, 4.4, 5.6), M(0xd3dbe0), 0, 2.2, 0);              // beyaz hastane binası
 addTo(hospitalGroup, B(4.0, 0.38, 5.8), M(0xdc2626), 0, 4.55, 0);            // kırmızı hastane çatı bandı
 addTo(hospitalGroup, B(3.84, 0.32, 5.64), M(0xef4444), 0, 2.65, 0);          // kırmızı kat kuşağı
 addTo(hospitalGroup, B(0.08, 2.2, 1.4), M(0x38bdf8), 1.91, 1.1, 0);          // acil servis çift cam kapı
@@ -2877,24 +2877,24 @@ addRectShadow(grandHotelGroup, 13.5, 48.0, -4.0, 0, 0.16);
 for(let fl = 0; fl < 4; fl++){
   const fy = fl * 3.6;
   // Arka cephe (x = -9.8): alt parapet + üst lento + dikey pencere kayıtları
-  addTo(grandHotelGroup, B(0.35, 0.85, 46.0), M(0xfef9c3), -9.8, fy + 0.42, 0);
-  addTo(grandHotelGroup, B(0.35, 0.40, 46.0), M(0xfef9c3), -9.8, fy + 3.40, 0);
+  addTo(grandHotelGroup, B(0.35, 0.85, 46.0), M(0xd8c295), -9.8, fy + 0.42, 0);
+  addTo(grandHotelGroup, B(0.35, 0.40, 46.0), M(0xd8c295), -9.8, fy + 3.40, 0);
   for(let wz = -22; wz <= 22; wz += 4.4){
     addTo(grandHotelGroup, B(0.38, 3.6, 0.24), M(0xb45309), -9.8, fy + 1.8, wz);
   }
   // Sol yan cephe (z = -22.8) ve Sağ yan cephe (z = +22.8): alt parapet + üst lento + dikey pencere kayıtları
   [-22.8, 22.8].forEach(sz => {
-    addTo(grandHotelGroup, B(12.0, 0.85, 0.35), M(0xfef9c3), -4.0, fy + 0.42, sz);
-    addTo(grandHotelGroup, B(12.0, 0.40, 0.35), M(0xfef9c3), -4.0, fy + 3.40, sz);
+    addTo(grandHotelGroup, B(12.0, 0.85, 0.35), M(0xd8c295), -4.0, fy + 0.42, sz);
+    addTo(grandHotelGroup, B(12.0, 0.40, 0.35), M(0xd8c295), -4.0, fy + 3.40, sz);
     [-9.6, -5.8, -2.0, 1.8].forEach(wx => {
       addTo(grandHotelGroup, B(0.24, 3.6, 0.38), M(0xb45309), wx, fy + 1.8, sz);
     });
   });
   // Ön cephe (x = +1.8): sol ve sağ kanatlarda açık pencereler
   [-13.4, 13.4].forEach(fz => {
-    addTo(grandHotelGroup, B(0.35, 0.40, 19.2), M(0xfef9c3), 1.8, fy + 3.40, fz);
+    addTo(grandHotelGroup, B(0.35, 0.40, 19.2), M(0xd8c295), 1.8, fy + 3.40, fz);
     if(fl === 0){
-      addTo(grandHotelGroup, B(0.35, 0.85, 19.2), M(0xfef9c3), 1.8, fy + 0.42, fz);
+      addTo(grandHotelGroup, B(0.35, 0.85, 19.2), M(0xd8c295), 1.8, fy + 0.42, fz);
     }
   });
   for(let wz = -22; wz <= 22; wz += 4.4){
@@ -2902,9 +2902,9 @@ for(let fl = 0; fl < 4; fl++){
     addTo(grandHotelGroup, B(0.38, 3.6, 0.24), M(0xb45309), 1.8, fy + 1.8, wz);
   }
 }
-addTo(grandHotelGroup, B(12.0, 0.30, 17.8), M(0xfef9c3), -4.0, 14.35, -13.8); // 4. kat sol kanat çatı tavanı
-addTo(grandHotelGroup, B(12.0, 0.30, 17.8), M(0xfef9c3), -4.0, 14.35, 13.8);  // 4. kat sağ kanat çatı tavanı (Üstünde Helikopter Pisti var!)
-addTo(grandHotelGroup, B(3.2, 0.30, 10.4), M(0xfef9c3), 0.2, 14.35, 0);       // Çatı katı ön sahanlık tavanı (x: -1.4..+1.8, çatı merdiveninin çıkışı!)
+addTo(grandHotelGroup, B(12.0, 0.30, 17.8), M(0xd8c295), -4.0, 14.35, -13.8); // 4. kat sol kanat çatı tavanı
+addTo(grandHotelGroup, B(12.0, 0.30, 17.8), M(0xd8c295), -4.0, 14.35, 13.8);  // 4. kat sağ kanat çatı tavanı (Üstünde Helikopter Pisti var!)
+addTo(grandHotelGroup, B(3.2, 0.30, 10.4), M(0xd8c295), 0.2, 14.35, 0);       // Çatı katı ön sahanlık tavanı (x: -1.4..+1.8, çatı merdiveninin çıkışı!)
 
 // 2. KAT ZEMİNİ (Y = 3.6 — Merdivenlerin üstü tamamen açık, kafan hiçbir yere çarpmaz!)
 addTo(grandHotelGroup, B(11.6, 0.24, 17.8), M(0xfef3c7), -4.0, 3.52, -13.8); // 2. kat sol kanat tabanı
@@ -2922,7 +2922,7 @@ addTo(grandHotelGroup, B(11.6, 0.24, 17.8), M(0xfef3c7), -4.0, 10.72, 13.8);  //
 addTo(grandHotelGroup, B(3.2, 0.24, 10.0), M(0xfef3c7), -8.0, 10.72, 0);      // 4. kat VIP arka merdiven sahanlığı (x: -9.6..-6.4)
 
 // 🏨 1. KAT (ZEMİN): ORTADA BÜYÜK MERDİVEN & RESEPSİYON, SOLDA KAPALI HAVUZ, SAĞDA BEKLEME ODASI (1. Katta oda yok!)
-addTo(grandHotelGroup, B(11.2, 0.16, 45.0), M(0xfef9c3), -4.0, 0.08, 0); // 1. kat parlak mermer iç zemin
+addTo(grandHotelGroup, B(11.2, 0.16, 45.0), M(0xd8c295), -4.0, 0.08, 0); // 1. kat parlak mermer iç zemin
 
 // İçerideki Resepsiyon Görevlisi (kapıya doğru +X yönüne bakıyor: bakışına göre SOL = -Z Kapalı Havuz, SAĞ = +Z Bekleme Odası, ORTA = Büyük Merdiven)
 addTo(grandHotelGroup, B(1.5, 1.15, 3.6), M(0x78350f), -0.4, 0.58, -4.4);
@@ -3492,7 +3492,26 @@ const POND_POS = {x: -29, z: -22, dockX: -24.5, dockZ: -22};
 const pondGroup = new THREE.Group();
 pondGroup.position.set(POND_POS.x, 0, POND_POS.z);
 scene.add(pondGroup);
-const pondWater = new THREE.Mesh(new THREE.CircleGeometry(5.6, 16), new THREE.MeshBasicMaterial({color: 0x0ea5e9}));
+// 🌊 Su dokusu: küçük (128px) dalga çizgili doku; kaydırılarak suya hareket verir (yansıma yok)
+function suDokusu(derin, orta, acik, tekrarX, tekrarY){
+  const t = tex(128, 128, (g, w, h) => {
+    g.fillStyle = derin; g.fillRect(0, 0, w, h);
+    g.lineCap = 'round';
+    for(let i = 0; i < 70; i++){
+      const x = 8 + Math.random() * (w - 36), y = 6 + Math.random() * (h - 12), len = 8 + Math.random() * 18;
+      g.strokeStyle = i % 5 === 0 ? acik : orta;
+      g.lineWidth = 1.5 + Math.random() * 2;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + len / 2, y - 4, x + len, y); g.stroke();
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(tekrarX, tekrarY);
+  t.encoding = THREE.sRGBEncoding;
+  return t;
+}
+const seaTex = suDokusu('#0b6aa8', '#1c87c4', '#8fd6f2', 10, 16);
+const pondTex = suDokusu('#1a7f8e', '#2f9ba6', '#a7e3e0', 3, 3);
+const pondWater = new THREE.Mesh(new THREE.CircleGeometry(5.6, 16), new THREE.MeshBasicMaterial({map: pondTex}));
 pondWater.rotation.x = -Math.PI / 2;
 pondWater.position.y = 0.05;
 pondGroup.add(pondWater);
@@ -3539,7 +3558,7 @@ beachSandPlane.rotation.x = -Math.PI / 2;
 beachSandPlane.position.set(49.5, 0.025, -70);
 beachSeaGroup.add(beachSandPlane);
 // Büyük mavi deniz yüzeyi (x: 54..164, z: -155..+15) — çift yönlü ve yarı saydam ki suyun altından yukarı bakınca da görünsün
-const seaWaterPlane = new THREE.Mesh(new THREE.PlaneGeometry(110, 170), new THREE.MeshBasicMaterial({color: 0x0284c7, side: THREE.DoubleSide, transparent: true, opacity: 0.86}));
+const seaWaterPlane = new THREE.Mesh(new THREE.PlaneGeometry(110, 170), new THREE.MeshBasicMaterial({map: seaTex, side: THREE.DoubleSide, transparent: true, opacity: 0.88}));
 seaWaterPlane.rotation.x = -Math.PI / 2;
 seaWaterPlane.position.set(109, 0.015, -70);
 beachSeaGroup.add(seaWaterPlane);
@@ -3602,7 +3621,7 @@ const seaShoreFoam = addTo(beachSeaGroup, B(0.65, 0.025, 160), new THREE.MeshBas
 const seaWaves = [];
 const waveCrestGeo = B(0.85, 0.05, 18.0);
 const waveFoamGeo = B(0.42, 0.06, 17.5);
-const waveCrestMat = new THREE.MeshBasicMaterial({color: 0x38bdf8});
+const waveCrestMat = new THREE.MeshBasicMaterial({color: 0x7dd3fc, transparent: true, opacity: 0.5});
 const waveFoamMat = new THREE.MeshBasicMaterial({color: 0xe0f2fe});
 for(let wi = 0; wi < 12; wi++){
   const wg = new THREE.Group();
@@ -9045,7 +9064,7 @@ function updateSky(){
   const h = gameHour();
   const p = weather === 'rain' ? 'rain' : nightMode ? 'night' : h < 16 ? 'day' : h < 19 ? 'dusk' : h < 21 ? 'eve' : 'night';
   const cfg = {
-    day:   {sky:SKY_DAY,   fog:FOG_DAY,   hemi:1.0,  sun:0.9},
+    day:   {sky:SKY_DAY,   fog:FOG_DAY,   hemi:0.85, sun:1.15},
     dusk:  {sky:SKY_DUSK,  fog:FOG_DUSK,  hemi:0.8,  sun:0.6},
     eve:   {sky:SKY_DUSK,  fog:0x6a5a7a,  hemi:0.55, sun:0.2},
     night: {sky:SKY_NIGHT, fog:FOG_NIGHT, hemi:0.04, sun:0},
@@ -12695,6 +12714,8 @@ function mevsimGuncelle(dt){
 function updateAtmosphericVisuals(dt){
   mevsimGuncelle(dt);
   const nowS = performance.now() * 0.001;
+  seaTex.offset.set((nowS * 0.018) % 1, (nowS * 0.006) % 1);
+  pondTex.offset.set((nowS * 0.012) % 1, (Math.sin(nowS * 0.5) * 0.03));
   const myX = C.driving ? C.x : P.x, myZ = C.driving ? C.z : P.z;
   const crushRadius = C.driving ? 2.15 : 1.05;
   const crushRadiusSq = crushRadius * crushRadius;
@@ -15894,7 +15915,7 @@ function rainSoundUpdate(){
 
 /* ================= Güncelleme kontrolü ================= */
 // Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyuncuya "Yenile" uyarısı çıkar.
-const APP_VERSION = '2026-12-23-230916';
+const APP_VERSION = '2026-12-24-204245';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
