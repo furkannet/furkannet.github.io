@@ -229,6 +229,7 @@ button small{font-size:9px;margin-top:0}
 </div>
 <div id="rightPad">
 <button id="pay" style="display:none">💵 Maaş Öde</button>
+<button id="boyaSatBtn" style="display:none;background:#166534;border-color:#4ade80;font-weight:700">💰 Puan Sat</button>
 <button id="boyaBtn" style="display:none;background:#7e22ce;border-color:#d8b4fe;font-weight:700">🎯 Boya At</button>
 <button id="carBtn" style="display:none">🚗 Bin (E)</button>
 <button id="motoBtn" style="display:none;background:#991b1b;border-color:#f87171;font-weight:700">🏍️ Motora Bin (E)</button>
@@ -5799,11 +5800,12 @@ function comoIcinde(x, z){
   return Math.abs(c * dx - s * dz) < 1.75 && Math.abs(s * dx + c * dz) < 2.7;
 }
 // 🎯 paintball alanı: yolun kenarında, kapısı yola bakar
-const BOYA = {x1: 8, x2: 15.5, z1: -112, z2: -76, gz: -94}; // yolun karşısı: gz'nin bir yanı Kolay, öbür yanı Zor
+const BOYA = {x1: 12, x2: 48, z1: -103, z2: -87, gz: -95, atis: 17}; // çimende, kapıdan geriye uzun; atis = atış hattı
 function boyaCitEngel(x, z){
   const alanda = x > BOYA.x1 - 0.3 && x < BOYA.x2 + 0.3 && z > BOYA.z1 - 0.3 && z < BOYA.z2 + 0.3;
   if(!alanda) return false;
   if(Math.abs(z - BOYA.z1) < 0.3 || Math.abs(z - BOYA.z2) < 0.3 || Math.abs(x - BOYA.x2) < 0.3) return true;
+  if(Math.abs(x - BOYA.atis) < 0.3) return true; // atış tezgâhının ötesine geçilmez
   return Math.abs(x - BOYA.x1) < 0.3 && Math.abs(z - BOYA.gz) > 1.5;
 }
 // ağaç gövdesi ve garaj duvarları (ön kapı açık)
@@ -12741,45 +12743,92 @@ function mevsimGuncelle(dt){
   const anahtar = m * 100 + Math.round(karOrt * 50);
   if(anahtar !== sonMevsimAnahtar){ sonMevsimAnahtar = anahtar; mevsimRenkUygula(m); }
 }
-// 🎯 PAINTBALL: çitli alan, sağa sola giden hedefler, ekranın ortasına boya atışı
+// 🎯 PAINTBALL: uzun atış alanı, hedef tahtalı mankenler (yakında kolay, uzakta zor), puan alıcı adam
 const boyaGroup = new THREE.Group();
 scene.add(boyaGroup);
+const BOYA_PUAN_TL = 20;
 (function boyaAlaniKur(){
-  const cx = (BOYA.x1 + BOYA.x2) / 2, cz = (BOYA.z1 + BOYA.z2) / 2;
-  const en = BOYA.x2 - BOYA.x1, boy = BOYA.z2 - BOYA.z1, citM = M(0x4d5a3a);
-  addTo(boyaGroup, B(en, 0.04, boy), M(0x6b7a45), cx, 0.31, cz); // kaldırımın üstünde
-  addTo(boyaGroup, B(en, 1.6, 0.15), citM, cx, 0.8, BOYA.z1);
-  addTo(boyaGroup, B(en, 1.6, 0.15), citM, cx, 0.8, BOYA.z2);
-  addTo(boyaGroup, B(0.15, 2.4, boy), citM, BOYA.x2, 1.2, cz);
+  const {x1, x2, z1, z2, gz, atis} = BOYA;
+  const cx = (x1 + x2) / 2, en = x2 - x1, boy = z2 - z1;
+  const ahsap = M(0x8b6a43), koyu = M(0x4d5a3a), kum = M(0xb9a06c), lastik = M(0x222222);
+  const ekle = (geo, mat, x, y, z) => addTo(boyaGroup, geo, mat, x, y, z);
+  ekle(B(en, 0.06, boy), M(0x8a7350), cx, 0.03, gz); // toprak zemin
+  // yan duvarlar, direkler ve file telleri
+  [z1, z2].forEach(z => {
+    ekle(B(en, 1.1, 0.15), koyu, cx, 0.55, z);
+    [1.8, 2.4, 3.0].forEach(y => ekle(B(en, 0.05, 0.05), lastik, cx, y, z));
+    const direk = B(0.14, 3.1, 0.14);
+    for(let x = x1; x <= x2; x += 4) ekle(direk, ahsap, x, 1.55, z);
+  });
+  ekle(B(0.2, 3.2, boy), koyu, x2, 1.6, gz); // arka duvar
+  // ön duvar (ortada kapı)
   const yanBoy = boy / 2 - 1.5;
-  addTo(boyaGroup, B(0.15, 1.0, yanBoy), citM, BOYA.x1, 0.5, BOYA.z1 + yanBoy / 2);
-  addTo(boyaGroup, B(0.15, 1.0, yanBoy), citM, BOYA.x1, 0.5, BOYA.z2 - yanBoy / 2);
+  [z1 + yanBoy / 2, z2 - yanBoy / 2].forEach(z => ekle(B(0.15, 1.0, yanBoy), koyu, x1, 0.5, z));
+  [gz - 1.5, gz + 1.5].forEach(z => ekle(B(0.16, 2.8, 0.16), ahsap, x1, 1.4, z));
+  // atış tezgâhı
+  ekle(B(0.4, 0.12, boy), ahsap, atis, 0.95, gz);
+  const ayak = B(0.16, 0.9, 0.16);
+  for(let z = z1 + 1; z < z2; z += 3.5) ekle(ayak, ahsap, atis, 0.45, z);
+  // gerçek saha süsleri: kum torbaları, variller, lastik yığınları, boya lekeleri
+  const torba = B(0.5, 0.25, 0.9), varil = new THREE.CylinderGeometry(0.4, 0.4, 1.0, 10), teker = new THREE.CylinderGeometry(0.45, 0.45, 0.25, 10);
+  [[24, z1 + 1.2], [33, z2 - 1.2]].forEach(([x, z]) => {
+    for(let kat = 0; kat < 3; kat++) for(let i = 0; i < 3 - kat; i++) ekle(torba, kum, x, 0.18 + kat * 0.25, z - 0.95 + i * 0.95 + kat * 0.47);
+  });
+  [[21, z2 - 1], [29, z1 + 1], [38, z2 - 1.1], [44, z1 + 1]].forEach(([x, z], i) => ekle(varil, M([0x1d4ed8, 0xb91c1c][i % 2]), x, 0.56, z));
+  [[27, z2 - 1], [41, z1 + 1.3]].forEach(([x, z]) => { for(let k = 0; k < 4; k++) ekle(teker, lastik, x, 0.18 + k * 0.26, z); });
+  const benek = new THREE.SphereGeometry(0.16, 6, 4);
+  const benekM = [0x22c55e, 0xec4899, 0x06b6d4, 0xfacc15].map(c => new THREE.MeshBasicMaterial({color: c}));
+  for(let i = 0; i < 18; i++) ekle(benek, benekM[i % 4], x2 - 0.1, 0.4 + (i * 0.73) % 2.3, z1 + 0.8 + (i * 4.3) % (boy - 1.6)).scale.set(0.25, 1, 1);
   const tabela = (yazi, renk, x, y, z) => {
     const t = tex(256, 64, (g, w, h) => {
       g.fillStyle = renk; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#ffffff'; g.font = 'bold 34px sans-serif';
+      g.fillStyle = '#ffffff'; g.font = 'bold 30px sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(yazi, w / 2, h / 2 + 2);
     });
-    const m = addTo(boyaGroup, new THREE.PlaneGeometry(3, 0.75), new THREE.MeshBasicMaterial({map: t, side: THREE.DoubleSide}), x, y, z);
+    const m = ekle(new THREE.PlaneGeometry(3.2, 0.8), new THREE.MeshBasicMaterial({map: t, side: THREE.DoubleSide}), x, y, z);
     m.rotation.y = -Math.PI / 2; // yola bakar
   };
-  [BOYA.gz - 1.5, BOYA.gz + 1.5].forEach(z => addTo(boyaGroup, B(0.14, 2.8, 0.14), citM, BOYA.x1, 1.4, z));
-  tabela('🎯 PAINTBALL', '#581c87', BOYA.x1, 2.9, BOYA.gz);
-  tabela('KOLAY +1', '#15803d', BOYA.x2 - 0.1, 2.8, (BOYA.gz + BOYA.z2) / 2);
-  tabela('ZOR +3', '#b91c1c', BOYA.x2 - 0.1, 2.8, (BOYA.gz + BOYA.z1) / 2);
+  tabela('🎯 PAINTBALL', '#581c87', x1, 3.0, gz);
+  tabela('KOLAY +1', '#15803d', x1 + 12, 3.0, z2 - 2);
+  tabela('ZOR +3', '#b91c1c', x2 - 0.2, 2.9, gz);
 })();
-// ilk 4 hedef kolay (büyük, yavaş), son 5 hedef zor (küçük, hızlı)
-const boyaHedefler = [0x22c55e, 0x3b82f6, 0x22c55e, 0x3b82f6, 0xef4444, 0xf97316, 0xef4444, 0xf97316, 0xef4444].map((renk, i) => {
+// puan alan adam: girişin önünde bekler
+const boyaAdam = human(0x7e22ce, 0x1f2937, 0xc68642, 0x1b1b1b);
+const BOYA_ADAM_AT = {x: BOYA.x1 - 1, z: BOYA.gz + 2.6};
+boyaAdam.position.set(BOYA_ADAM_AT.x, 0.3, BOYA_ADAM_AT.z); // kaldırımda
+boyaAdam.rotation.y = -Math.PI / 2; // yola bakar
+scene.add(boyaAdam);
+// mankenler: ortak geometri, göğsünde halkalı hedef tahtası
+const hedefTex = tex(64, 64, (g) => {
+  ['#f8fafc', '#dc2626', '#f8fafc', '#dc2626', '#facc15'].forEach((c, i) => {
+    g.fillStyle = c; g.beginPath(); g.arc(32, 32, 32 - i * 6.5, 0, Math.PI * 2); g.fill();
+  });
+});
+const MNK = {
+  ayakl: new THREE.CylinderGeometry(0.34, 0.4, 0.08, 10), bacak: B(0.18, 0.75, 0.2), govde: B(0.3, 0.7, 0.62),
+  kol: B(0.16, 0.66, 0.14), boyun: new THREE.CylinderGeometry(0.08, 0.08, 0.12, 8),
+  tahta: new THREE.CircleGeometry(0.34, 12).rotateY(-Math.PI / 2),
+  tahtaM: new THREE.MeshBasicMaterial({map: hedefTex})
+};
+// ilk 4 manken yakında (kolay), son 5 manken uzakta (zor)
+const boyaHedefler = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => {
   const zor = i >= 4, n = zor ? i - 4 : i;
   const g = new THREE.Group();
-  addTo(g, B(0.15, 1.0, 0.7), M(renk), 0, 0.9, 0);
-  addTo(g, GEO.head, M(renk), 0, 1.65, 0);
-  addTo(g, B(0.08, 0.5, 0.08), M(0x444444), 0, 0.25, 0);
-  g.scale.setScalar(zor ? 0.65 : 1.25);
-  g.position.set(BOYA.x1 + 3.5 + (n % 3) * 1.4, 0.31, zor ? BOYA.gz - 4 - n * 3.4 : BOYA.gz + 4 + n * 3.6);
+  const ten = M(0xd9b48f), tulum = M(zor ? 0x374151 : 0x9ca3af);
+  addTo(g, MNK.ayakl, M(0x222222), 0, 0.04, 0);
+  [-0.15, 0.15].forEach(z => addTo(g, MNK.bacak, tulum, 0, 0.45, z));
+  addTo(g, MNK.govde, tulum, 0, 1.17, 0);
+  [-0.4, 0.4].forEach(z => addTo(g, MNK.kol, ten, 0, 1.17, z));
+  addTo(g, MNK.boyun, ten, 0, 1.57, 0);
+  addTo(g, GEO.head, ten, 0, 1.79, 0);
+  addTo(g, MNK.tahta, MNK.tahtaM, -0.17, 1.18, 0);
+  g.scale.setScalar(zor ? 1.05 : 1.2);
+  const x = zor ? BOYA.atis + 17 + n * 2.6 : BOYA.atis + 5 + (n % 2) * 3;
+  const z = zor ? BOYA.z1 + 3 + (n * 3) % 11 : BOYA.z1 + 3.5 + n * 3;
+  g.position.set(x, 0.06, z);
   boyaGroup.add(g);
-  return {g, zor, z0: g.position.z, faz: i * 1.3, hiz: zor ? 2.4 + (n % 3) * 0.6 : 0.6 + (n % 3) * 0.2, gen: zor ? 2.8 : 1.4, yok: 0};
+  return {g, zor, z0: z, faz: i * 1.3, hiz: zor ? 1.7 + (n % 3) * 0.4 : 0.5 + (n % 3) * 0.2, gen: zor ? 2.6 : 1.1, yok: 0};
 });
 const boyaLekeGeo = new THREE.SphereGeometry(0.11, 6, 4);
 const boyaRenkleri = [0x22c55e, 0xa855f7, 0x06b6d4].map(c => new THREE.MeshBasicMaterial({color: c}));
@@ -12789,8 +12838,9 @@ for(let i = 0; i < 16; i++){
   m.visible = false; scene.add(m); boyaLekeler.push(m);
 }
 const boyaRay = new THREE.Raycaster(), boyaOrta = new THREE.Vector2(0, 0);
-let boyaSira = 0, boyaPuan = 0, boyaBekle = 0, boyaSaat = 0;
-const boyaAlanda = () => !C.driving && !D.driving && P.x > BOYA.x1 && P.x < BOYA.x2 && P.z > BOYA.z1 && P.z < BOYA.z2;
+let boyaSira = 0, boyaBekle = 0, boyaSaat = 0;
+const boyaAlanda = () => !C.driving && !D.driving && P.x > BOYA.x1 && P.x < BOYA.atis && P.z > BOYA.z1 && P.z < BOYA.z2;
+const boyaAdamYakin = () => !C.driving && !D.driving && Math.hypot(P.x - BOYA_ADAM_AT.x, P.z - BOYA_ADAM_AT.z) < 3;
 $('boyaBtn').onpointerdown = () => {
   if(!active() || boyaBekle > 0 || !boyaAlanda()) return;
   boyaBekle = 0.25;
@@ -12802,20 +12852,33 @@ $('boyaBtn').onpointerdown = () => {
   const h = boyaHedefler.find(t => t.g === vurus.object.parent && t.yok <= 0);
   if(h){
     h.yok = 1.5; h.g.visible = false; leke.visible = false;
-    boyaPuan += h.zor ? 3 : 1;
-    flash('🎯 ' + (h.zor ? 'Zor hedef +3' : 'Vurdun +1') + ' · Puan: ' + boyaPuan, '#d8b4fe');
+    S.boyaPuan = (S.boyaPuan || 0) + (h.zor ? 3 : 1);
+    save();
+    flash('🎯 ' + (h.zor ? 'Zor hedef +3' : 'Vurdun +1') + ' · Puan: ' + S.boyaPuan, '#d8b4fe');
   }
 };
+$('boyaSatBtn').onclick = () => {
+  const puan = S.boyaPuan || 0;
+  if(!active() || !boyaAdamYakin()) return;
+  if(!puan){ flash('Satacak puanın yok. İçeride hedef vur!', '#f87171'); return; }
+  const tl = puan * BOYA_PUAN_TL;
+  S.money += tl; S.boyaPuan = 0;
+  save();
+  flash(`💰 ${puan} puan sattın: +${tl.toLocaleString('tr-TR')}₺`, '#4ade80');
+  renderAll();
+};
 function boyaGuncelle(dt){
-  const icerde = boyaAlanda();
+  const icerde = boyaAlanda(), yakin = boyaAdamYakin();
   disp('boyaBtn', icerde ? '' : 'none');
-  if(icerde) txt('boyaBtn', '🎯 Boya At · ' + boyaPuan);
+  if(icerde) txt('boyaBtn', '🎯 Boya At · ' + (S.boyaPuan || 0));
   disp('boyaNisan', icerde ? 'block' : 'none');
-  if(Math.abs(P.x - BOYA.x2) > 30 || Math.abs(P.z - BOYA.gz) > 30) return; // uzaktayken hedefleri oynatma
+  disp('boyaSatBtn', yakin ? '' : 'none');
+  if(yakin) txt('boyaSatBtn', '💰 Puan Sat: ' + (S.boyaPuan || 0) + ' × ' + BOYA_PUAN_TL + '₺');
+  if(Math.abs(P.x - (BOYA.x1 + BOYA.x2) / 2) > 50 || Math.abs(P.z - BOYA.gz) > 40) return; // uzaktayken hedefleri oynatma
   boyaBekle -= dt; boyaSaat += dt;
   for(let i = 0; i < boyaHedefler.length; i++){
     const h = boyaHedefler[i];
-    h.g.position.z = Math.max(BOYA.z1 + 0.6, Math.min(BOYA.z2 - 0.6, h.z0 + Math.sin(boyaSaat * h.hiz + h.faz) * h.gen));
+    h.g.position.z = Math.max(BOYA.z1 + 0.8, Math.min(BOYA.z2 - 0.8, h.z0 + Math.sin(boyaSaat * h.hiz + h.faz) * h.gen));
     if(h.yok > 0){ h.yok -= dt; if(h.yok <= 0) h.g.visible = true; }
   }
 }
@@ -16024,7 +16087,7 @@ function rainSoundUpdate(){
 
 /* ================= Güncelleme kontrolü ================= */
 // Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyun kendiliğinden yenilenir.
-const APP_VERSION = '2026-12-24-231221';
+const APP_VERSION = '2026-12-24-231956';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
