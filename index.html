@@ -1026,7 +1026,8 @@ const GEO = {
   cap: new THREE.CylinderGeometry(0.24,0.24,0.08,10),
   carBody: B(1.9,0.7,4.2),
   cabin: B(1.6,0.6,2.2),
-  wheel: new THREE.CylinderGeometry(0.36,0.36,0.25,10).rotateZ(Math.PI/2),
+  wheel: new THREE.CylinderGeometry(0.36,0.36,0.25,12).rotateZ(Math.PI/2),
+  doorLine: B(0.012,0.5,0.018),
   light: B(0.3,0.12,0.05),
   neck: new THREE.CylinderGeometry(0.08,0.08,0.12,8),
   eye: B(0.04,0.05,0.02),
@@ -4500,7 +4501,7 @@ camLed.position.set(3.78, 2.95, -5.5);
 securityCam.add(camLed);
 vendor.add(shopkeeper);
 
-const GLASS_M = M(0x1b2a38), TRIM_M = M(0x1a1a1a), TIRE_M = M(0x111111), RIM_M = M(0xc8ccd2);
+const GLASS_M = new THREE.MeshLambertMaterial({color: 0x2a4258, emissive: 0x0d1a28}), TRIM_M = M(0x1a1a1a), TIRE_M = M(0x111111), RIM_M = M(0xc8ccd2);
 // arabaların farlarının yere düşen ışık lekesi (geceleri görünür)
 const carSpotMat = new THREE.MeshBasicMaterial({color: 0xfff0a0, transparent: true, opacity: 0, depthWrite: false});
 const TAIL_M = new THREE.MeshBasicMaterial({color:0xe0283f});
@@ -4686,6 +4687,51 @@ function addBrandBadges(g, halfZ, frontY, rearY, key, bgCol, fgCol, borderCol, t
   addTo(g, bGeo, bMat, 0, rearY, halfZ + 0.032);
 }
 
+// Gerçekçi araba formu: köşeleri yuvarlatılmış kutular + yukarı doğru daralan kabin. Geometriler önbellekte paylaşılır.
+const CAR_GEO_CACHE = {};
+function arabaSekli(g, type, modelId){
+  const y0 = type === 'sport' ? 0.78 : 0.94;               // kabinin başladığı yükseklik
+  const daralt = modelId === 'gwagon' ? 0.05 : (type === 'van' ? 0.08 : 0.24);
+  g.children.forEach(m => {
+    const geo = m.geometry;
+    if(!geo || geo.type !== 'BoxGeometry' || geo === GEO.mirror || m.name === 'wheel') return;
+    const {width: w, height: h, depth: d} = geo.parameters;
+    const yuvarla = w >= 0.5 && h >= 0.1 && d >= 0.1;
+    const kabin = m.position.y >= y0;
+    if(!yuvarla && !kabin) return;
+    const px = m.position.x, py = m.position.y, rx = m.rotation.x;
+    const key = [w, h, d, yuvarla ? 1 : 0, kabin ? [px, py, rx, y0, daralt] : ''].join();
+    let yeni = CAR_GEO_CACHE[key];
+    if(!yeni){
+      const n = yuvarla ? 3 : 1;
+      yeni = new THREE.BoxGeometry(w, h, d, n, n, n);
+      const pos = yeni.attributes.position, nor = yeni.attributes.normal;
+      const r = Math.min(0.13, Math.min(w, h, d) * 0.45), yari = [w / 2, h / 2, d / 2];
+      for(let i = 0; i < pos.count; i++){
+        const v = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+        if(yuvarla){
+          const ic = [0, 0, 0], fark = [0, 0, 0];
+          for(let k = 0; k < 3; k++){
+            const a = yari[k] - r;
+            if(Math.abs(v[k]) < yari[k] - 1e-4) v[k] = Math.sign(v[k]) * a; // ara çizgiler yuvarlamanın başladığı yere
+            ic[k] = Math.max(-a, Math.min(a, v[k]));
+            fark[k] = v[k] - ic[k];
+          }
+          const u = Math.hypot(fark[0], fark[1], fark[2]) || 1;
+          for(let k = 0; k < 3; k++){ fark[k] /= u; v[k] = ic[k] + fark[k] * r; }
+          nor.setXYZ(i, fark[0], fark[1], fark[2]);
+        }
+        if(kabin){
+          const y = py + v[1] * Math.cos(rx) - v[2] * Math.sin(rx);
+          v[0] = (px + v[0]) * (1 - daralt * Math.max(0, Math.min(0.65, y - y0))) - px;
+        }
+        pos.setXYZ(i, v[0], v[1], v[2]);
+      }
+      CAR_GEO_CACHE[key] = yeni;
+    }
+    m.geometry = yeni;
+  });
+}
 function car(color, type = 'sedan', modelId = ''){
   const g = new THREE.Group();
   const paint = M(color);
@@ -5198,8 +5244,16 @@ function car(color, type = 'sedan', modelId = ''){
     addTo(w, GEO.rim, RIM_M, 0, 0, 0);                                          // jant çemberi
     addTo(w, GEO.spokeA, TRIM_M, 0, 0, 0);                                      // yatay jant kolu
     addTo(w, GEO.spokeB, TRIM_M, 0, 0, 0);                                      // dikey jant kolu
+    addTo(w, GEO.spokeA, TRIM_M, 0, 0, 0).rotation.x = Math.PI / 4;             // çapraz jant kolları
+    addTo(w, GEO.spokeB, TRIM_M, 0, 0, 0).rotation.x = Math.PI / 4;
     addTo(w, GEO.hub, CHROME_M, 0, 0, 0);                                       // parlak jant göbeği
   });
+  // kapı çizgileri
+  if(!isSport && type !== 'van'){
+    [-1, 1].forEach(dir => (isCompact ? [-0.62, 0.45] : [-0.62, 0.22, 1.0]).forEach(z =>
+      addTo(g, GEO.doorLine, TRIM_M, dir * (bodyW / 2 + 0.004), 0.60, z)));
+  }
+  arabaSekli(g, type, modelId);
   // far ışık lekesi: arabanın önündeki yolda
   const carSpot = new THREE.Mesh(new THREE.CircleGeometry(2.6, 16), carSpotMat);
   carSpot.rotation.x = -Math.PI / 2;
@@ -16115,7 +16169,7 @@ function rainSoundUpdate(){
 
 /* ================= Güncelleme kontrolü ================= */
 // Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyun kendiliğinden yenilenir.
-const APP_VERSION = '2026-12-24-232241';
+const APP_VERSION = '2026-12-26-002951';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
