@@ -98,6 +98,7 @@ body.yaya #taksi,body.garajda #taksi,body.garajda #kilit{display:none}
 <button id="fren">▼</button><button id="gaz">▲</button>
 <script src="../three.min.js"></script>
 <script src="arac.js"></script>
+<script src="insan.js"></script>
 <script>
 (() => {
 const DPR = Math.min(2, window.devicePixelRatio || 1);
@@ -304,22 +305,35 @@ const KAVSAK = [[150, 150], [-150, 150], [150, -150], [-150, -150], [0, 150], [0
   cogalt(new THREE.BoxGeometry(0.5, 0.12, 3).translate(0.2, 0.55, 0), 0x92400e, yerler);
   yerler.forEach(([x, , z]) => engel(x + 0.55, z, 0.4, 4));
 }
-// yayalar: kaldırımda ileri geri yürür (tek çizimde)
-const yayalar = [], yayaParca = [
-  [new THREE.BoxGeometry(0.55, 0.75, 0.32).translate(0, 1.2, 0), 0xc2410c],
-  [new THREE.BoxGeometry(0.36, 0.38, 0.34).translate(0, 1.76, 0), 0xf1c27d],
-  [new THREE.BoxGeometry(0.4, 0.84, 0.26).translate(0, 0.42, 0), 0x1f2937]
-].map(([geo, renk]) => { const m = new THREE.InstancedMesh(geo, M(renk), 48); m.frustumCulled = false; scene.add(m); return m; });
-for(let i = 0; i < 48; i++) yayalar.push({eksen: i % 2, yol: YOLLAR[(i * 5) % YOLLAR.length] + (i % 4 < 2 ? 9.4 : -9.4), t: (i * 131) % 500 - 250, v: (i % 3 ? 1 : -1) * (1 + i % 4 * 0.3)});
-function yayaGuncelle(dt, zaman){
+// yayalar: kaldırımda ileri geri yürür; yalnız yakındakiler çizilir
+const HALK = [
+  ['#e74c3c', '#2c3e50', '#f1c27d', '#1b1b1b', {tip: 'gomlek', sakal: 1}], ['#9b59b6', '#1f2a44', '#ffdbac', '#c9a227', {tip: 'tisort', kadin: 1, sac: 'uzun'}],
+  ['#34495e', '#4b3b2a', '#c68642', '#1b1b1b', {tip: 'ceket', renk2: 0xe5e7eb, sac: 'dalgali'}], ['#2ecc71', '#555555', '#8d5524', '#1b1b1b', {tip: 'kapson', gozluk: 1}],
+  ['#f1c40f', '#2c3e50', '#f1c27d', '#4a2c17', {tip: 'elbise', kadin: 1, sac: 'topuz'}], ['#1f2937', '#1f2937', '#ffdbac', '#4a2c17', {tip: 'takim', sac: 'asker'}]
+];
+const halkInsani = i => donerInsani(...HALK[i % HALK.length]);
+const yayalar = [];
+let yayaHazir = false;
+function yayalariKur(){ // insan.js'ten modeller
+  yayaHazir = true;
+  for(let i = 0; i < 48; i++){
+    const g = halkInsani(i); g.visible = false; scene.add(g);
+    yayalar.push({g, uz: ['legL', 'legR', 'armL', 'armR'].map(a => g.getObjectByName(a)), eksen: i % 2, yol: YOLLAR[(i * 5) % YOLLAR.length] + (i % 4 < 2 ? 9.4 : -9.4), t: (i * 131) % 500 - 250, v: (i % 3 ? 1 : -1) * (1 + i % 4 * 0.3)});
+  }
+}
+function yayaGuncelle(dt, zaman, p){
+  if(!yayaHazir) yayalariKur();
   yayalar.forEach((y, i) => {
     y.t += y.v * dt;
     if(Math.abs(y.t) > 262) y.v = -y.v;
-    gecici.position.set(y.eksen ? y.t : y.yol, Math.abs(Math.sin(zaman * 6 + i)) * 0.06, y.eksen ? y.yol : y.t);
-    gecici.rotation.set(0, y.eksen ? Math.PI / 2 : 0, 0); gecici.scale.setScalar(1); gecici.updateMatrix();
-    for(const m of yayaParca) m.setMatrixAt(i, gecici.matrix);
+    const x = y.eksen ? y.t : y.yol, z = y.eksen ? y.yol : y.t, g = y.g;
+    g.visible = Math.abs(x - p.x) < 60 && Math.abs(z - p.z) < 60;
+    if(!g.visible) return;
+    g.position.set(x, 0, z);
+    g.rotation.y = y.eksen ? Math.sign(y.v) * Math.PI / 2 : (y.v > 0 ? 0 : Math.PI);
+    const a = Math.sin(zaman * 6 + i) * 0.5;
+    y.uz[0].rotation.x = a; y.uz[1].rotation.x = -a; y.uz[2].rotation.x = -a; y.uz[3].rotation.x = a;
   });
-  for(const m of yayaParca) m.instanceMatrix.needsUpdate = true;
 }
 // tırmanılabilen dağ: kesik koni; yukseklik() hem çizimle hem arabayla aynı
 const DAG = {x: 260, z: 410, r: 95, tepe: 12, h: 42};
@@ -818,7 +832,7 @@ const pizzalar = PIZZACILAR.map(([X, Z, yan]) => {
   kutu(g, 0x7c2d12, 2.6, 2.4, 1, -3.6, 1.2, -5.4); kutu(g, 0xff8a1a, 1.5, 0.6, 0.1, -3.6, 1.2, -4.86); // fırın
   [1.4, 2.2].forEach(x => kutu(g, 0xf8fafc, 0.7, 0.12, 0.7, x, 1.31, -2.6));  // pizza kutuları
   // aşçı
-  kutu(g, 0xf8fafc, 0.7, 0.9, 0.4, 0, 1.45, -4); kutu(g, 0xf1c27d, 0.45, 0.45, 0.4, 0, 2.15, -4); kutu(g, 0xf8fafc, 0.5, 0.35, 0.45, 0, 2.55, -4);
+  const asci = donerInsani('#ecf0f1', '#2c3e50', '#f1c27d', '#1b1b1b', {onluk: 0xffffff, sapka: 'asci', sakal: 1}); asci.position.set(0, 0, -4); g.add(asci);
   [[-4, 2], [4, 2]].forEach(([x, z]) => { duvar(0.3, 0.9, 0.3, x, z, 0x44403c); kutu(g, 0xf8fafc, 1.8, 0.1, 1.8, x, 0.95, z); }); // masalar
   kutu(pizzaUst, 0xf3e2c0, 13, 1.4, 0.4, 0, 4.9, 5.4);
   kutu(pizzaUst, 0x8f2d20, 13.4, 0.5, 12.4, 0, 5.85, -0.4);
@@ -1062,13 +1076,9 @@ function enYakin(p, liste){
 }
 let yaya = false, yayaYon = 0, adim = 0, icerde = false;
 const kisi = new THREE.Group(); kisi.visible = false; scene.add(kisi);
-kutu(kisi, 0x2563eb, 0.6, 0.75, 0.34, 0, 1.2, 0);
-kutu(kisi, 0xf1c27d, 0.4, 0.42, 0.38, 0, 1.8, 0);
-kutu(kisi, 0x3f2a14, 0.44, 0.14, 0.42, 0, 2.05, 0);
-[-0.09, 0.09].forEach(x => kutu(kisi, 0x111827, 0.06, 0.06, 0.02, x, 1.84, -0.2));
-function uzuv(renk, w, h, x, y){ const e = new THREE.Group(); e.position.set(x, y, 0); kisi.add(e); kutu(e, renk, w, h, w, 0, -h / 2, 0); return e; }
-const bacaklar = [-0.16, 0.16].map(x => uzuv(0x1f2937, 0.24, 0.82, x, 0.84));
-const kollar = [-0.4, 0.4].map(x => uzuv(0xf1c27d, 0.16, 0.66, x, 1.52));
+const kisiModel = donerInsani('#3498db', '#2c3e50', '#f1c27d', '#4a2c17', {tip: 'tisort'});
+kisiModel.rotation.y = Math.PI; kisi.add(kisiModel); // modelin yüzü +z, oyunda ileri -z
+const bacaklar = ['legL', 'legR'].map(a => kisiModel.getObjectByName(a)), kollar = ['armL', 'armR'].map(a => kisiModel.getObjectByName(a));
 const inBtn = document.getElementById('inbin');
 function inBin(){
   if(!yaya){
@@ -1306,7 +1316,7 @@ document.getElementById('dur').onclick = () => {
 let taksi = 0, yolcuBekle = 0, ucret = 0;   // taksi: 0 kapalı, 1 yolcuya git, 2 götür
 const taksiEl = document.getElementById('taksi'), DURAK = {x: 0, z: 0};
 const yolcu = new THREE.Group(); yolcu.visible = false; scene.add(yolcu);
-kutu(yolcu, 0x7c3aed, 0.6, 0.75, 0.34, 0, 1.2, 0); kutu(yolcu, 0xf1c27d, 0.4, 0.42, 0.38, 0, 1.8, 0); kutu(yolcu, 0x1f2937, 0.45, 0.84, 0.28, 0, 0.42, 0);
+yolcu.add(donerInsani('#9b59b6', '#2c3e50', '#ffdbac', '#4a2c17', {tip: 'ceket', renk2: 0xe5e7eb, sac: 'dalgali'}));
 const taksiHalka = halka(0xfacc15, 0, 0); taksiHalka.visible = false;
 function yolNoktasi(h, p, en, cok){
   do{
@@ -1415,7 +1425,10 @@ GARAJLAR.forEach(([X, Z, yan]) => dukkan(X, Z, yan, g => {
   kutu(g, 0x7c3aed, 0.6, 0.8, 0.8, -7, 0.4, 7); kutu(g, 0xf97316, 6, 0.18, 0.7, -7, 0.9, 7).rotation.z = 0.18;
   // kum havuzu ve çocuklar
   kutu(g, 0xe8d9a0, 6, 0.2, 6, 7, 0.1, 7); [[-3.1, 0, 0.3, 6.4], [3.1, 0, 0.3, 6.4], [0, -3.1, 6.4, 0.3], [0, 3.1, 6.4, 0.3]].forEach(([a, b, w, d]) => kutu(g, 0x92400e, w, 0.4, d, 7 + a, 0.2, 7 + b));
-  [[6, 6, 0xef4444], [8, 8.4, 0x3b82f6], [-4, 6, 0xec4899], [2, 0, 0x22c55e]].forEach(([a, b, r]) => { kutu(g, r, 0.4, 0.5, 0.26, a, 0.75, b); kutu(g, 0xf1c27d, 0.3, 0.3, 0.28, a, 1.17, b); kutu(g, 0x1f2937, 0.34, 0.5, 0.2, a, 0.25, b); });
+  [[6, 6, '#e74c3c'], [8, 8.4, '#3498db'], [-4, 6, '#9b59b6'], [2, 0, '#2ecc71']].forEach(([a, b, r], i) => {
+    const c = donerInsani(r, '#2c3e50', '#f1c27d', '#4a2c17', i % 2 ? {tip: 'elbise', kadin: 1, sac: 'uzun'} : {tip: 'tisort'});
+    c.scale.setScalar(0.6); c.position.set(a, 0, b); c.rotation.y = i * 1.7; g.add(c);
+  });
   [[-8, -7.5, 3, 6], [7, -7, 8.6, 1], [-7, 7, 6, 1], [7, 7, 6.6, 6.6]].forEach(([a, b, w, d]) => engel(x + a, z + b, w, d));
 }
 let gidis = 0, izSayac = 0;
@@ -1477,7 +1490,7 @@ function dongu(simdi){
   izSayac += Math.abs(hiz) * dt;
   if((kayiyor || elFreni && Math.abs(hiz) > 10) && izSayac > 0.9){ izSayac = 0; izBirak(p, gidis); }
   trafikGuncelle(dt, p);
-  yayaGuncelle(dt, simdi / 1000);
+  yayaGuncelle(dt, simdi / 1000, p);
   parkliGoster(p);
   sesGuncelle(gaz, kayiyor);
   const uc = DIS - 3;
