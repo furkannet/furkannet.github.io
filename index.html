@@ -322,7 +322,7 @@ button small{font-size:9px;margin-top:0}
 <button id="fuelBtn" style="display:none;position:fixed;left:290px;bottom:762px;z-index:3;padding:12px 14px;background:#1e4a2a;font-weight:700;font-size:15px">⛽ Benzin Al</button>
 <div id="comoMenu" class="panel" style="display:none;top:330px;right:10px;width:190px;padding:10px;font-size:13px;z-index:3"></div>
 <button id="comoBtn" style="display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:762px;z-index:3;padding:12px 14px;background:#1e4a2a;font-weight:700;font-size:15px">🚚 COMOGENE'yi Sür</button>
-<button id="camBtn" style="display:none;position:fixed;left:150px;bottom:762px;z-index:3;padding:12px 14px;background:#2a3a5a;font-weight:700;font-size:15px">🎥 Yakın</button>
+<button id="camBtn" style="display:none;position:fixed;left:150px;bottom:762px;z-index:3;padding:12px 14px;background:#2a3a5a;font-weight:700;font-size:15px">🎥 Orta</button>
 <div id="speedHud" style="display:none;position:fixed;bottom:max(14px,calc(env(safe-area-inset-bottom) + 10px));left:50%;transform:translateX(-50%);z-index:5;background:rgba(10,16,28,.92);border:2px solid #38bdf8;border-radius:14px;padding:4px 14px;color:#fff;font-family:monospace;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.65);pointer-events:none;white-space:nowrap">
   <span id="speedVal" style="font-size:20px;font-weight:900;color:#4ade80">0</span> <span style="font-size:11px;color:#7dd3fc;font-weight:700">KM/S</span> · <span id="gearVal" style="font-size:13px;font-weight:900;color:#fde047">N</span> · <span id="fuelHudVal" style="font-size:11px;color:#cbd5e1">⛽ %100</span>
 </div>
@@ -6565,7 +6565,10 @@ window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 window.addEventListener('wheel', e => {
   if(!C.driving) return;
   e.preventDefault();
-  C.camDist = Math.max(0, Math.min(8, C.camDist + e.deltaY * 0.004));
+  if(!e.deltaY) return;
+  // iç ekran ile yakın arası gövdenin içine denk gelir: arada durmaz, birinden ötekine atlar
+  const d = C.camDist + e.deltaY * 0.004;
+  kameraSec(d >= 2.2 ? Math.min(8, d) : (e.deltaY < 0 ? 0 : 2.2));
 }, {passive: false});
 // ESC: oyunu durdur / devam ettir
 let escPaused = false;
@@ -10157,16 +10160,19 @@ window.addEventListener('keydown', e => {
 
 // kamera mesafesi: iç ekran (gidon & aynalar) / yakın / orta / uzak (sırayla)
 const CAM_STEPS = [{d: 0, name: 'İç Ekran'}, {d: 2.2, name: 'Yakın'}, {d: 3.6, name: 'Orta'}, {d: 6, name: 'Uzak'}];
-function cycleVehicleCam(){
-  const i = CAM_STEPS.findIndex(s => s.d === C.camDist);
-  const next = CAM_STEPS[(i + 1) % CAM_STEPS.length];
-  C.camDist = next.d;
-  if($('camBtn')) $('camBtn').textContent = '🎥 ' + next.name;
-  if(next.d === 0 && C.activeVeh === 'moto'){
+const kameraAdimi = d => d <= 0.1 ? 0 : d < 2.9 ? 1 : d < 4.8 ? 2 : 3;
+function kameraSec(d){
+  const iceGirdi = d === 0 && C.camDist !== 0;
+  C.camDist = d;
+  txt('camBtn', '🎥 ' + CAM_STEPS[kameraAdimi(d)].name);
+  if(iceGirdi && C.activeVeh === 'moto'){
     P.yaw = -Math.PI / 2;
     P.pitch = 0.08;
     flash('🏍️ Motor İç Ekran (Aynalardan arkanı görebilirsin!)', '#38bdf8');
   }
+}
+function cycleVehicleCam(){
+  kameraSec(CAM_STEPS[(kameraAdimi(C.camDist) + 1) % CAM_STEPS.length].d);
 }
 $('camBtn').onclick = cycleVehicleCam;
 window.addEventListener('keydown', e => {
@@ -16601,7 +16607,7 @@ function rainSoundUpdate(){
 
 /* ================= Güncelleme kontrolü ================= */
 // Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyun kendiliğinden yenilenir.
-const APP_VERSION = '2026-12-26-104506';
+const APP_VERSION = '2026-12-26-105042';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
