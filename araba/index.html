@@ -14,12 +14,16 @@ button.bas{background:#2563ebcc}
 #gaz{right:calc(16px + env(safe-area-inset-right));bottom:16px}
 #fren{right:calc(108px + env(safe-area-inset-right));bottom:16px}
 #hiz{position:fixed;top:8px;left:50%;transform:translateX(-50%);color:#fff;background:#0f172a99;border-radius:12px;padding:5px 14px;font-weight:700;font-size:18px}
+#degis{right:calc(12px + env(safe-area-inset-right));top:10px;width:64px;height:64px}
+#ad{position:fixed;top:48px;left:50%;transform:translateX(-50%);color:#fff;font-weight:700;font-size:16px;text-shadow:0 1px 3px #000;white-space:nowrap}
 #fps{position:fixed;bottom:2px;left:50%;transform:translateX(-50%);color:#fff;font-size:11px}
 </style>
 </head>
 <body>
 <div id="hiz">0 km/s</div>
 <div id="fps"></div>
+<div id="ad"></div>
+<button id="degis">🚗</button>
 <button id="sol">◀</button><button id="sag">▶</button>
 <button id="fren">▼</button><button id="gaz">▲</button>
 <script src="../three.min.js"></script>
@@ -150,12 +154,31 @@ cogalt(new THREE.BoxGeometry(64, 0.5, 14), 0x1d4ed8, cati);
 
 // araba (ön taraf -z): döner oyunundaki spor araba (arac.js)
 const araba = new THREE.Group();
-const model = donerArabasi('#4a86d8');
-araba.add(model);
 const golge = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false}));
 golge.rotation.x = -Math.PI / 2; golge.scale.set(1.45, 2.6, 1); golge.position.y = 0.04; araba.add(golge);
-const tekerler = model.children.filter(m => m.name === 'wheel'), onler = tekerler.filter(m => m.position.z < 0);
-tekerler.forEach(t => { t.rotation.order = 'YXZ'; });
+// arabalar ilk seçildiğinde kurulur, sonra saklanır
+const modeller = [];
+let secili = Math.max(0, ARABALAR.findIndex(a => a[0] === (localStorage.getItem('araba') || 'bugatti')));
+let model, tekerler = [], onler = [], adSure = 0;
+function arabaSec(i){
+  secili = i % ARABALAR.length;
+  if(model) araba.remove(model);
+  model = modeller[secili] || (modeller[secili] = donerArabasi(ARABALAR[secili]));
+  araba.add(model);
+  tekerler = model.children.filter(m => m.name === 'wheel');
+  onler = tekerler.filter(m => m.position.z < 0);
+  tekerler.forEach(t => { t.rotation.order = 'YXZ'; });
+  localStorage.setItem('araba', ARABALAR[secili][0]);
+}
+arabaSec(secili);
+const adEl = document.getElementById('ad');
+document.getElementById('degis').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  arabaSec(secili + 1);
+  adEl.textContent = ARABALAR[secili][1] + ' (' + (secili + 1) + '/' + ARABALAR.length + ')';
+  clearTimeout(adSure);
+  adSure = setTimeout(() => { adEl.textContent = ''; }, 2500);
+});
 scene.add(araba);
 
 // kontroller
