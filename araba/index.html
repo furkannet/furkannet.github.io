@@ -241,7 +241,12 @@ const TEPELER = [[-90, -390, 30, 6], [-200, -440, 24, 5], [80, -370, 26, 5], [19
   [-90, 380, 28, 6], [-210, 450, 34, 8], [-370, 370, 26, 5], [90, 450, 22, 4], [420, 390, 24, 5], [-400, -180, 30, 6], [-410, 190, 30, 6],
   [380, -170, 26, 5], [440, 90, 32, 7], [370, 200, 22, 4]];
 function yukseklik(x, z){
-  let y = DAG.h * Math.max(0, Math.min(1, (DAG.r - Math.hypot(x - DAG.x, z - DAG.z)) / (DAG.r - DAG.tepe)));
+  // dağ: bir yanı dik bir yanı yatık, üstü girintili çıkıntılı; etek ve zirve düzgün birleşir
+  const d = Math.hypot(x - DAG.x, z - DAG.z), a = Math.atan2(z - DAG.z, x - DAG.x);
+  const egri = d + Math.max(0, d - DAG.tepe) * 0.12 * (1 + Math.sin(2 * a + 1));
+  const oran = Math.max(0, Math.min(1, (DAG.r - egri) / (DAG.r - DAG.tepe)));
+  const tumsek = Math.sin(3 * a + d * 0.11) * 3 + Math.sin(7 * a - d * 0.07) * 1.8 + Math.sin(d * 0.23 + 2 * a) * 2;
+  let y = Math.max(0, DAG.h * oran + tumsek * Math.sin(Math.PI * oran));
   for(const t of TEPELER){
     const dx = x - t[0], dz = z - t[1], u = dx * dx + dz * dz;
     if(u < t[2] * t[2]){ const c = Math.cos(Math.sqrt(u) / t[2] * Math.PI / 2); y = Math.max(y, t[3] * c * c); }
@@ -255,11 +260,26 @@ TEPELER.forEach(([x, z, r, h]) => {
   const m = new THREE.Mesh(new THREE.LatheGeometry(profil, 16), M(x > SINIR && Math.abs(z) < SINIR ? 0xd4ae5f : 0x5c8f43));
   m.position.set(x, 0.01, z); scene.add(m);
 });
-[[0, 0.55, 0x6b5b45], [0.55, 0.8, 0x8a8178], [0.8, 1, 0xf1f5f9]].forEach(([a, b, renk]) => { // toprak, kaya, kar
-  const yari = t => DAG.r - (DAG.r - DAG.tepe) * t;
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(yari(b), yari(a), DAG.h * (b - a), 32, 1, true), M(renk));
-  m.position.set(DAG.x, DAG.h * (a + b) / 2, DAG.z); scene.add(m);
-});
+{ // dağın yüzeyi yukseklik() ile birebir; yükseğe göre toprak, kaya, kar
+  const N = 48, H = 24, nokta = [], renkler = [], sira = [];
+  const toprak = new THREE.Color(0x6b5b45), kaya = new THREE.Color(0x8a8178), kar = new THREE.Color(0xf1f5f9);
+  for(let i = 0; i <= H; i++) for(let j = 0; j < N; j++){
+    const d = DAG.r * i / H, a = j / N * Math.PI * 2, x = DAG.x + Math.cos(a) * d, z = DAG.z + Math.sin(a) * d, y = yukseklik(x, z);
+    nokta.push(x, y + 0.03, z);
+    const c = y > DAG.h * 0.78 ? kar : y > DAG.h * 0.5 ? kaya : toprak;
+    renkler.push(c.r, c.g, c.b);
+  }
+  for(let i = 0; i < H; i++) for(let j = 0; j < N; j++){
+    const p = i * N + j, q = i * N + (j + 1) % N;
+    sira.push(p, q, p + N, q, q + N, p + N);
+  }
+  let geo = new THREE.BufferGeometry();
+  geo.setIndex(sira);
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(nokta, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(renkler, 3));
+  geo = geo.toNonIndexed(); geo.computeVertexNormals(); // köşeli, kayalık görünüm
+  scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({vertexColors: true})));
+}
 yerde(new THREE.CircleGeometry(DAG.tepe, 32), 0xf8fafc, DAG.x, DAG.z, DAG.h);
 kutu(scene, 0x78350f, 0.3, 6, 0.3, DAG.x, DAG.h + 3, DAG.z); // tepedeki bayrak
 kutu(scene, 0xdc2626, 3, 1.6, 0.1, DAG.x + 1.6, DAG.h + 5.2, DAG.z);
@@ -991,7 +1011,7 @@ function yuru(dt, ileri, don){
 }
 
 // ---- hasar: çarpan uç ezilir, ikinci darbede tampon, üçüncüde aynalar kopar ----
-let darbe = [0, 0], sonDarbe = 0, dikeyHiz = 0;
+let darbe = [0, 0], sonDarbe = 0, dikeyHiz = 0, yokus = 0;
 const parcalar = [];
 const parcaGeo = new THREE.BoxGeometry(1, 1, 1);
 for(let i = 0; i < 10; i++){ const m = new THREE.Mesh(parcaGeo, M(0x333333)); m.visible = false; scene.add(m); parcalar.push({m, vx: 0, vy: 0, vz: 0}); }
@@ -1187,6 +1207,7 @@ function carpisma(p){
   }
   return carpti;
 }
+const fark = (hedefAci, aci) => Math.atan2(Math.sin(hedefAci - aci), Math.cos(hedefAci - aci));
 function icindeMi(x, z){
   for(const e of engeller) if(e[1] - e[0] > 5 && e[3] - e[2] > 5 && x > e[0] - 0.6 && x < e[1] + 0.6 && z > e[2] - 0.6 && z < e[3] + 0.6) return true;
   return false;
@@ -1205,7 +1226,9 @@ function dongu(simdi){
   if(fren) hiz -= (hiz > 0 ? (don && hiz > 12 ? 9 : 30) : 8) * dt;
   if(!gaz && !fren) hiz -= Math.sign(hiz) * Math.min(Math.abs(hiz), 6 * dt);
   const sinir = benzin <= 0 ? 6 : tokluk <= 0 ? enHiz * 0.5 : enHiz; // benzin bitince sürünür, açken yavaşlar
-  hiz = Math.max(-10, Math.min(sinir, hiz));
+  const egimli = yokus > 0 ? Math.max(0.35, 1 - yokus * 1.2) : 1 - yokus * 0.8, azami = sinir * egimli;
+  if(hiz > azami) hiz -= Math.min(hiz - azami, 28 * dt);
+  hiz = Math.max(-10, hiz);
   const elFreni = !yaya && !!(bas.kay || tus[' ']);
   if(elFreni) hiz -= Math.sign(hiz) * Math.min(Math.abs(hiz), 9 * dt);
   direksiyon += (don * 0.5 - direksiyon) * Math.min(1, dt * 8);
@@ -1248,17 +1271,21 @@ function dongu(simdi){
   // tepeden hızlı geçince havalanır, yere sertçe inince hasar alır
   const yerH = yukseklik(p.x, p.z);
   dikeyHiz -= 36 * dt; // süzülmesin, çabuk insin
-  if(p.y + dikeyHiz * dt > yerH + 0.02) p.y += dikeyHiz * dt;
+  if(p.y + dikeyHiz * dt > yerH + 0.02 && (dikeyHiz > 0 || p.y - yerH > 0.7)) p.y += dikeyHiz * dt;
   else {
     if(dikeyHiz < -14) hasarVer(1, -dikeyHiz);
     dikeyHiz = Math.max(0, Math.min(14, (yerH - p.y) / Math.max(dt, 0.001)));
     p.y = yerH;
   }
-  hiz -= (onH - arkaH) / 2.8 * 9 * dt;
-  if(p.y > yerH + 0.35){ // havada yana yatmaz, yavaşça düzelir
-    const k = Math.max(0, 1 - dt * 4);
-    araba.rotation.set(araba.rotation.x * k, yon, araba.rotation.z * k, 'YXZ');
-  } else araba.rotation.set(Math.atan2(onH - arkaH, 2.8), yon, Math.atan2(sagH - solH, 2), 'YXZ');
+  yokus = p.y > yerH + 0.35 ? 0 : (onH - arkaH) / 2.8;
+  hiz -= (yokus > 0 ? Math.min(yokus * 14, ivme * 0.6) : yokus * 14) * dt; // küçük araba da tırmanabilsin
+  if(p.y > yerH + 0.35){ // havada: A/D yana yatırır, W/S öne arkaya eğer
+    const r = araba.rotation;
+    r.set(r.x + ((fren ? 1 : 0) - (gaz ? 1 : 0)) * 2.6 * dt, yon, r.z + don * 2.8 * dt, 'YXZ');
+  } else { // yere inince hızlıca yüzeye oturur
+    const r = araba.rotation, k = Math.min(1, dt * 14);
+    r.set(r.x + fark(Math.atan2(onH - arkaH, 2.8), r.x) * k, yon, r.z + fark(Math.atan2(sagH - solH, 2), r.z) * k, 'YXZ');
+  }
   for(const k of koniler){
     const g = k.g, dx = g.position.x - p.x, dz = g.position.z - p.z, u = dx * dx + dz * dz;
     if(u < 4.4 && Math.abs(hiz) > 1){ // koniye çarpınca uçar ve devrilir
