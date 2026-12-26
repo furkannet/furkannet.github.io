@@ -16,6 +16,15 @@ button.bas{background:#2563ebcc}
 #hiz{position:fixed;top:8px;left:50%;transform:translateX(-50%);color:#fff;background:#0f172a99;border-radius:12px;padding:5px 14px;font-weight:700;font-size:18px}
 #degis{right:calc(12px + env(safe-area-inset-right));top:10px;width:64px;height:64px}
 #ad{position:fixed;top:48px;left:50%;transform:translateX(-50%);color:#fff;font-weight:700;font-size:16px;text-shadow:0 1px 3px #000;white-space:nowrap}
+#para{position:fixed;left:calc(12px + env(safe-area-inset-left));top:8px;color:#fde047;background:#0f172a99;border-radius:12px;padding:5px 12px;font-weight:700;font-size:18px}
+#galeri{position:fixed;inset:0;background:#0f172af2;overflow-y:auto;touch-action:pan-y;padding:10px;z-index:5}
+#galeri[hidden]{display:none}
+#liste{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button.arac,#kapat{position:static;width:auto;height:auto;min-height:48px;border-radius:12px;font-size:14px;padding:8px;touch-action:pan-y}
+button.arac.benim{background:#166534}
+button.arac.secili{background:#2563eb}
+#kapat{width:100%;margin-bottom:8px;background:#b91c1c}
+#ad{z-index:6}
 #fps{position:fixed;bottom:2px;left:50%;transform:translateX(-50%);color:#fff;font-size:11px}
 </style>
 </head>
@@ -24,6 +33,8 @@ button.bas{background:#2563ebcc}
 <div id="fps"></div>
 <div id="ad"></div>
 <button id="degis">🚗</button>
+<div id="para"></div>
+<div id="galeri"><button id="kapat">✖ Kapat</button><div id="liste"></div></div>
 <button id="sol">◀</button><button id="sag">▶</button>
 <button id="fren">▼</button><button id="gaz">▲</button>
 <script src="../three.min.js"></script>
@@ -172,11 +183,24 @@ yerde(new THREE.CircleGeometry(GOL.r, 40), 0x2b7fd4, GOL.x, GOL.z, 0.06);
   const boy = uc - SINIR, orta = SINIR + boy / 2;
   yerde(new THREE.PlaneGeometry(ax ? boy : 12, ax ? 12 : boy), 0x9a7b4f, ax * orta, az * orta, 0.04);
 });
+// tırmanılabilen dağ: kesik koni; yukseklik() hem çizimle hem arabayla aynı
+const DAG = {x: 260, z: 410, r: 95, tepe: 12, h: 42};
+const yukseklik = (x, z) => DAG.h * Math.max(0, Math.min(1, (DAG.r - Math.hypot(x - DAG.x, z - DAG.z)) / (DAG.r - DAG.tepe)));
+[[0, 0.55, 0x6b5b45], [0.55, 0.8, 0x8a8178], [0.8, 1, 0xf1f5f9]].forEach(([a, b, renk]) => { // toprak, kaya, kar
+  const yari = t => DAG.r - (DAG.r - DAG.tepe) * t;
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(yari(b), yari(a), DAG.h * (b - a), 32, 1, true), M(renk));
+  m.position.set(DAG.x, DAG.h * (a + b) / 2, DAG.z); scene.add(m);
+});
+yerde(new THREE.CircleGeometry(DAG.tepe, 32), 0xf8fafc, DAG.x, DAG.z, DAG.h);
+kutu(scene, 0x78350f, 0.3, 6, 0.3, DAG.x, DAG.h + 3, DAG.z); // tepedeki bayrak
+kutu(scene, 0xdc2626, 3, 1.6, 0.1, DAG.x + 1.6, DAG.h + 5.2, DAG.z);
+engel(DAG.x, DAG.z, 0.4, 0.4);
 const agaclar = parkAgac.slice();
 function ekAgac(x1, x2, z1, z2, adet){
   for(let i = 0; i < adet; i++){
     const x = rast(x1, x2), z = rast(z1, z2), o = rast(0.8, 1.6);
     if(Math.abs(x) < 11 || Math.abs(z) < 11) continue; // toprak yol açık kalsın
+    if(Math.hypot(x - DAG.x, z - DAG.z) < DAG.r + 4) continue;
     agaclar.push([x, 0, z, i, o]); engel(x, z, 0.9 * o, 0.9 * o);
   }
 }
@@ -275,14 +299,49 @@ function arabaSec(i){
   localStorage.setItem('araba', ARABALAR[secili][0]);
 }
 arabaSec(secili);
-const adEl = document.getElementById('ad');
-document.getElementById('degis').addEventListener('pointerdown', e => {
-  e.preventDefault();
-  arabaSec(secili + 1);
-  adEl.textContent = ARABALAR[secili][1] + ' (' + (secili + 1) + '/' + ARABALAR.length + ')';
+// para, sahip olunan arabalar ve galeri
+const FIYAT = {kucuk: 0, tofas: 1800, kartal: 2200, sedan: 2500, taksi: 3500, klasik: 4200, minibus: 5000, pickup: 5800, suv: 6800,
+  spor: 7500, elektrikli: 8800, luks: 10000, gwagon: 12500, lambo: 16000, ferrari: 21000, bugatti: 30000};
+const adEl = document.getElementById('ad'), paraEl = document.getElementById('para'), galeri = document.getElementById('galeri'), liste = document.getElementById('liste');
+let para = Number(localStorage.getItem('para')) || 0, yazilan = -1, tepede = false, eskiX = 3.5, eskiZ = 25, kalan = 0;
+const sahip = new Set((localStorage.getItem('sahip') || 'kucuk').split(','));
+function kaydet(){ localStorage.setItem('para', para); localStorage.setItem('sahip', [...sahip].join(',')); }
+function duyur(yazi){
+  adEl.textContent = yazi;
   clearTimeout(adSure);
   adSure = setTimeout(() => { adEl.textContent = ''; }, 2500);
-});
+}
+function paraYaz(){ if(para !== yazilan){ yazilan = para; paraEl.textContent = '💰 ' + para + '₺'; } }
+function kazan(metre){
+  kalan += Math.min(metre, 5);
+  const tam = Math.floor(kalan);
+  kalan -= tam; para += tam;
+  paraYaz();
+}
+function galeriCiz(){
+  liste.textContent = '';
+  ARABALAR.forEach((a, i) => {
+    const b = document.createElement('button'), var_ = sahip.has(a[0]);
+    b.className = 'arac' + (i === secili ? ' secili' : var_ ? ' benim' : '');
+    b.textContent = a[1] + ' — ' + (i === secili ? 'Kullanılıyor' : var_ ? 'Seç' : FIYAT[a[0]] + '₺');
+    b.onclick = () => {
+      if(!sahip.has(a[0])){
+        if(para < FIYAT[a[0]]) return duyur('Paran yetmiyor');
+        para -= FIYAT[a[0]]; sahip.add(a[0]); paraYaz();
+      }
+      arabaSec(i); kaydet(); galeri.hidden = true; duyur(a[1]);
+    };
+    liste.appendChild(b);
+  });
+}
+if(!sahip.has(ARABALAR[secili][0])) arabaSec(ARABALAR.findIndex(a => a[0] === 'kucuk'));
+paraYaz();
+galeri.hidden = true;
+document.getElementById('degis').onclick = () => {
+  for(const k in bas) bas[k] = false;
+  galeriCiz(); galeri.hidden = false;
+};
+document.getElementById('kapat').onclick = () => { galeri.hidden = true; };
 scene.add(araba);
 
 // kontroller
@@ -329,6 +388,7 @@ function dongu(simdi){
   requestAnimationFrame(dongu);
   const dt = Math.min(0.05, (simdi - son) / 1000 || 0);
   son = simdi;
+  if(!galeri.hidden) return renderer.render(scene, camera);
   const gaz = bas.gaz || tus.w || tus.arrowup, fren = bas.fren || tus.s || tus.arrowdown;
   const don = (bas.sol || tus.a || tus.arrowleft ? 1 : 0) - (bas.sag || tus.d || tus.arrowright ? 1 : 0);
   if(gaz) hiz += (hiz < 0 ? 30 : 14) * dt;
@@ -350,13 +410,23 @@ function dongu(simdi){
   const gx = p.x - GOL.x, gz = p.z - GOL.z, gu = Math.hypot(gx, gz); // göle girilmez
   if(gu < GOL.r + 2){ p.x = GOL.x + gx / gu * (GOL.r + 2); p.z = GOL.z + gz / gu * (GOL.r + 2); hiz *= 0.9; }
   isiklar(simdi / 1000);
-  araba.rotation.y = yon;
+  // dağda araba yüzeye yaslanır, yokuş yukarı yavaşlar
+  const ix = -Math.sin(yon), iz = -Math.cos(yon);
+  const onH = yukseklik(p.x + ix * 1.4, p.z + iz * 1.4), arkaH = yukseklik(p.x - ix * 1.4, p.z - iz * 1.4);
+  const sagH = yukseklik(p.x - iz, p.z + ix), solH = yukseklik(p.x + iz, p.z - ix);
+  p.y = yukseklik(p.x, p.z);
+  hiz -= (onH - arkaH) / 2.8 * 9 * dt;
+  araba.rotation.set(Math.atan2(onH - arkaH, 2.8), yon, Math.atan2(sagH - solH, 2), 'YXZ');
+  kazan(Math.hypot(p.x - eskiX, p.z - eskiZ)); // gidilen her metre 1₺
+  eskiX = p.x; eskiZ = p.z;
+  if(p.y >= DAG.h - 0.1 && !tepede){ tepede = true; para += 2000; duyur('🏔️ Zirve! +2000₺'); }
+  else if(p.y < 1) tepede = false;
   for(const k of koniler){
     const g = k.g, dx = g.position.x - p.x, dz = g.position.z - p.z, u = dx * dx + dz * dz;
     if(u < 4.4 && Math.abs(hiz) > 1){ // koniye çarpınca uçar ve devrilir
       const n = Math.sqrt(u) || 1, v = Math.abs(hiz) * 0.8 + 2;
       k.vx = dx / n * v; k.vz = dz / n * v;
-      if(!k.devrik){ k.devrik = true; g.rotation.z = Math.PI / 2; g.rotation.y = Math.atan2(-dz, dx); g.position.y = 0.3; }
+      if(!k.devrik){ para += 20; k.devrik = true; g.rotation.z = Math.PI / 2; g.rotation.y = Math.atan2(-dz, dx); g.position.y = 0.3; }
     }
     if(k.vx || k.vz){
       g.position.x += k.vx * dt; g.position.z += k.vz * dt;
@@ -370,8 +440,9 @@ function dongu(simdi){
   let uzak = 2;
   while(uzak < 9 && !icindeMi(p.x + Math.sin(yon) * (uzak + 0.5), p.z + Math.cos(yon) * (uzak + 0.5))) uzak += 0.5;
   hedef.set(p.x + Math.sin(yon) * uzak, 4 + (9 - uzak) * 0.45, p.z + Math.cos(yon) * uzak);
+  hedef.y = Math.max(hedef.y + p.y, yukseklik(hedef.x, hedef.z) + 3);
   camera.position.lerp(hedef, Math.min(1, dt * 6));
-  camera.lookAt(p.x, 1.2, p.z);
+  camera.lookAt(p.x, p.y + 1.2, p.z);
   renderer.render(scene, camera);
 
   const kmh = Math.round(Math.abs(hiz) * 3.6);
@@ -384,6 +455,7 @@ function dongu(simdi){
     const yeni = fps < 40 ? Math.max(0.5, olcek - 0.1) : fps >= 57 ? Math.min(1, olcek + 0.1) : olcek;
     if(yeni !== olcek){ olcek = yeni; boyutla(); }
     kare = 0; kareT = simdi;
+    kaydet();
   }
 }
 requestAnimationFrame(dongu);
