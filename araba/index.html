@@ -58,6 +58,14 @@ body.yaya #ssol,body.yaya #ssag,body.yaya #kamera,body.yaya #degis,body.yaya #ka
 #barlar i{display:block;height:100%;width:100%;background:#f59e0b}
 #barlar #benzin{background:#22c55e}
 body.yaya #kay,body.garajda #kay,body.garajda #islem,body.garajda #barlar{display:none}
+#taksi{right:calc(26px + env(safe-area-inset-right));bottom:164px;width:54px;height:54px;font-size:24px}
+#kilit{position:fixed;left:50%;bottom:130px;transform:translateX(-50%);width:280px;padding:10px;border-radius:14px;background:#0f172ae6;color:#fff;text-align:center;font-weight:700;z-index:4}
+#kilit[hidden]{display:none}
+#serit{position:relative;height:22px;margin:8px 0;background:#475569;border-radius:6px;overflow:hidden}
+#yesil{position:absolute;top:0;bottom:0;width:18%;background:#22c55e}
+#ibre{position:absolute;top:0;bottom:0;width:2%;background:#fff}
+#dur{position:static;width:140px;height:46px;border-radius:23px;font-size:18px;font-weight:700;background:#b91c1c}
+body.yaya #taksi,body.garajda #taksi,body.garajda #kilit{display:none}
 #fps{position:fixed;top:78px;right:14px;color:#fff;font-size:11px}
 </style>
 </head>
@@ -68,6 +76,8 @@ body.yaya #kay,body.garajda #kay,body.garajda #islem,body.garajda #barlar{displa
 <button id="kamera">🎥</button>
 <button id="inbin">🚶</button>
 <button id="kay">KAY</button>
+<button id="taksi">🚕</button>
+<div id="kilit" hidden>🔓 Yeşilde durdur!<div id="serit"><div id="yesil"></div><div id="ibre"></div></div><button id="dur">DUR</button></div>
 <button id="islem" hidden></button>
 <div id="barlar"><div>🍔<span><i id="tok"></i></span></div><div>⛽<span><i id="benzin"></i></span></div></div>
 <button id="ssol">⬅</button><button id="ssag">➡</button>
@@ -746,7 +756,7 @@ function izBirak(p, aci){
 const trafik = [];
 YOLLAR.forEach((yol, i) => [0, 1].forEach(eksen => {
   const yonu = (i + eksen) % 2 ? 1 : -1;
-  for(let k = 0; k < 2; k++) trafik.push({eksen, yol, yonu, t: (i * 97 + eksen * 211 + k * 300) % 596 - 298, v: 8 + (i * 5 + k * 3 + eksen) % 7, x: 0, z: 0});
+  for(let k = 0; k < 4; k++) trafik.push({eksen, yol, yonu, t: (i * 97 + eksen * 211 + k * 149) % 596 - 298, v: 8 + (i * 5 + k * 3 + eksen) % 7, x: 0, z: 0});
 }));
 function trafikGuncelle(dt, p){
   trafik.forEach((a, i) => {
@@ -975,7 +985,7 @@ function isGuncelle(dt, p){
     kirmiziIsik.color.setHex(y ? 0xff2222 : 0x330000); maviIsik.color.setHex(y ? 0x000a33 : 0x2255ff);
   }
   // pizza
-  if(!siparis && !kacis && pizzaBekle <= 0 && yaya && pizzalar.some(d => Math.hypot(kisi.position.x - d.tezgah.x, kisi.position.z - d.tezgah.z) < 1.6)){
+  if(!siparis && !taksi && !kacis && pizzaBekle <= 0 && yaya && pizzalar.some(d => Math.hypot(kisi.position.x - d.tezgah.x, kisi.position.z - d.tezgah.z) < 1.6)){
     do{
       const yol = YOLLAR[Math.floor(Math.random() * YOLLAR.length)], t = -225 + Math.floor(Math.random() * 10) * 50, yan = Math.random() < 0.5 ? -1 : 1, e = Math.random() < 0.5;
       ADRES.x = e ? t : yol + yan * 3.8; ADRES.z = e ? yol + yan * 3.8 : t;
@@ -988,6 +998,7 @@ function isGuncelle(dt, p){
     siparis = 0; hedefHalka.visible = false; pizzaBekle = 2;
   }
   gorev(kacis > 0 ? '🚨 Polisten kaç: ' + Math.ceil(kacis) + ' sn' : soyma > 0 ? '💰 Soyuluyor... ' + Math.ceil(soyma) :
+    taksi ? (yolcuBekle > 0 ? '🚕 Yolcu bekleniyor...' : yaya ? '🚕 Arabana bin' : taksi === 1 ? '🙋 Yolcu: ' + ok(p, DURAK) : '🚕 Götür: ' + ok(p, DURAK) + ' · ' + ucret + '₺') :
     siparis ? (yaya ? '🍕 Arabaya bin, götür!' : '🍕 ' + ok(p, ADRES) + ' · ' + siparis + '₺') :
     yaya ? '🍕 Tezgâha yürü' : '🍕 Pizzacıya gir: ' + ok(p, enYakin(p, pizzalar).kapi));
 }
@@ -1034,6 +1045,7 @@ function haritaCiz(p){
   nokta('#1d4ed8', GALERI.x, GALERI.z, 11, 'G');
   BENZINCI.forEach(([x, z]) => nokta('#b91c1c', x, z, 10, '⛽'));
   if(siparis) nokta('#facc15', ADRES.x, ADRES.z, 10);
+  if(taksi && yolcuBekle <= 0) nokta('#eab308', DURAK.x, DURAK.z, 10, taksi === 1 ? '🙋' : '★');
   for(const c of polisler) if(c.g.visible) nokta(Math.floor(performans * 4) % 2 ? '#ef4444' : '#3b82f6', c.g.position.x, c.g.position.z, 8);
   // oyuncu: burnunun baktığı yöne ok
   harita.save(); harita.translate(B / 2, B / 2); harita.rotate(-yon);
@@ -1270,7 +1282,64 @@ function cal(m){
   yaya = false; kisi.visible = false; document.body.classList.remove('yaya'); inBtn.textContent = '🚶';
   ganimet = 0; kovalamaBasla(araba.position); kacis = 25; duyur('🔓 Arabayı çaldın, KAÇ!');
 }
+// ---- kilit açma: giden gelen çizgiyi yeşil bölgede durdur ----
+const kilitEl = document.getElementById('kilit'), ibreEl = document.getElementById('ibre'), yesilEl = document.getElementById('yesil');
+let kilit = null;
+function kilitBasla(m){ kilit = {m, t: 0, x: 0, bas: 15 + Math.random() * 55}; yesilEl.style.left = kilit.bas + '%'; kilitEl.hidden = false; }
+function kilitKapat(){ kilit = null; kilitEl.hidden = true; }
+function kilitGuncelle(dt){
+  if(!kilit) return;
+  const m = kilit.m, q = kisi.position;
+  if(!yaya || m.userData.yok || Math.hypot(m.position.x - q.x, m.position.z - q.z) > 3.6) return kilitKapat();
+  kilit.t += dt;
+  const d = (kilit.t * 0.9) % 2; kilit.x = (d < 1 ? d : 2 - d) * 98;
+  ibreEl.style.left = kilit.x + '%';
+}
+document.getElementById('dur').onclick = () => {
+  if(!kilit) return;
+  const {m, x, bas} = kilit;
+  kilitKapat();
+  if(x >= bas - 1 && x <= bas + 16) return cal(m);
+  ganimet = 0; kovalamaBasla(araba.position); kacis = 25; duyur('🚨 Alarm çaldı! Arabana bin, kaç!');
+};
+// ---- taksicilik: yolcuyu al, götür ----
+let taksi = 0, yolcuBekle = 0, ucret = 0;   // taksi: 0 kapalı, 1 yolcuya git, 2 götür
+const taksiEl = document.getElementById('taksi'), DURAK = {x: 0, z: 0};
+const yolcu = new THREE.Group(); yolcu.visible = false; scene.add(yolcu);
+kutu(yolcu, 0x7c3aed, 0.6, 0.75, 0.34, 0, 1.2, 0); kutu(yolcu, 0xf1c27d, 0.4, 0.42, 0.38, 0, 1.8, 0); kutu(yolcu, 0x1f2937, 0.45, 0.84, 0.28, 0, 0.42, 0);
+const taksiHalka = halka(0xfacc15, 0, 0); taksiHalka.visible = false;
+function yolNoktasi(h, p, en, cok){
+  do{
+    const yol = YOLLAR[Math.floor(Math.random() * YOLLAR.length)], t = -225 + Math.floor(Math.random() * 10) * 50, yan = Math.random() < 0.5 ? -1 : 1, e = Math.random() < 0.5;
+    h.x = e ? t : yol + yan * 3.8; h.z = e ? yol + yan * 3.8 : t;
+  } while(Math.hypot(h.x - p.x, h.z - p.z) < en || Math.hypot(h.x - p.x, h.z - p.z) > cok);
+  taksiHalka.position.set(h.x, 0, h.z); taksiHalka.visible = true;
+}
+function taksiBitir(){ taksi = 0; yolcu.visible = taksiHalka.visible = false; taksiEl.classList.remove('bas'); }
+taksiEl.onclick = () => {
+  if(taksi){ taksiBitir(); return duyur('🚕 Taksi bitti'); }
+  if(siparis) return duyur('Önce pizzayı teslim et');
+  if(calinti) return duyur('Çalıntı arabayla taksicilik olmaz');
+  taksi = 1; yolcuBekle = 0.5; taksiEl.classList.add('bas'); duyur('🚕 Taksi başladı');
+};
+function taksiGuncelle(dt, p){
+  if(!taksi) return;
+  if(calinti) return taksiBitir();
+  if(yolcuBekle > 0){
+    if((yolcuBekle -= dt) <= 0){ yolNoktasi(DURAK, p, 40, 160); yolcu.position.set(DURAK.x, 0, DURAK.z); yolcu.visible = true; }
+    return;
+  }
+  if(yaya || kacis || Math.abs(hiz) > 2 || !yakin(p, DURAK)) return;
+  if(taksi === 1){
+    yolNoktasi(DURAK, p, 120, 320); ucret = 80 + Math.round(Math.hypot(DURAK.x - p.x, DURAK.z - p.z));
+    taksi = 2; yolcu.visible = false; duyur('🙋 Yolcu bindi');
+  } else {
+    para += ucret; paraYaz(); kaydet(); duyur('✅ Yolcu indi! +' + ucret + '₺');
+    taksi = 1; yolcuBekle = 2; taksiHalka.visible = false;
+  }
+}
 function ihtiyacGuncelle(dt, p){
+  kilitGuncelle(dt); taksiGuncelle(dt, p);
   tokluk = Math.max(0, tokluk - dt * 0.3);
   if(!yaya) benzin = Math.max(0, benzin - Math.abs(hiz) * dt * 0.018);
   const yazi = Math.ceil(tokluk) + '|' + Math.ceil(benzin);
@@ -1284,7 +1353,7 @@ function ihtiyacGuncelle(dt, p){
   if(devrik && devrik.durdu && (!yaya || Math.hypot(kisi.position.x - p.x, kisi.position.z - p.z) < 4)){ ad = '🔄 Düzelt'; is = duzelt; }
   else if(yaya){
     const q = kisi.position, m = !calinti && !kacis && parkli.find(m => !m.userData.yok && Math.hypot(m.position.x - q.x, m.position.z - q.z) < 3.4);
-    if(m){ ad = '🔓 Arabayı çal'; is = () => cal(m); }
+    if(m){ ad = '🔓 Arabayı çal'; is = () => { if(!kilit) kilitBasla(m); }; }
     else if(marketler.some(d => Math.hypot(q.x - d.kapi.x, q.z - d.kapi.z) < 3.5) && tokluk < 95){
       ad = '🍔 Yemek al — 50₺';
       is = () => { if(para < 50) return duyur('Paran yetmiyor'); para -= 50; tokluk = 100; paraYaz(); kaydet(); duyur('Karnın doydu 😋'); };
