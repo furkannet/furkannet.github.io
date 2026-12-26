@@ -232,6 +232,19 @@ yerde(new THREE.CircleGeometry(DAG.tepe, 32), 0xf8fafc, DAG.x, DAG.z, DAG.h);
 kutu(scene, 0x78350f, 0.3, 6, 0.3, DAG.x, DAG.h + 3, DAG.z); // tepedeki bayrak
 kutu(scene, 0xdc2626, 3, 1.6, 0.1, DAG.x + 1.6, DAG.h + 5.2, DAG.z);
 engel(DAG.x, DAG.z, 0.4, 0.4);
+// çevre yolu: şehrin yolları birden bitmez, buraya bağlanır
+const CEVRE = SINIR + 7, cevreCizgi = [];
+[-1, 1].forEach(k => {
+  yerde(new THREE.PlaneGeometry(CEVRE * 2 + 14, 14), 0x6b7280, 0, k * CEVRE, 0.06);
+  yerde(new THREE.PlaneGeometry(14, CEVRE * 2 - 14), 0x6b7280, k * CEVRE, 0, 0.06);
+  for(let t = -SINIR; t <= SINIR; t += 6) cevreCizgi.push([t, 0.08, k * CEVRE, Math.PI / 2], [k * CEVRE, 0.08, t]);
+});
+cogalt(new THREE.PlaneGeometry(0.35, 3).rotateX(-Math.PI / 2), 0xfacc15, cevreCizgi);
+// toprak yolların sonunda dönüş meydanı
+[[0, -(DIS - 22)], [0, DIS - 22], [DIS - 22, 0], [GOL.x + GOL.r + 24, 0]].forEach(([x, z]) => {
+  yerde(new THREE.CircleGeometry(17, 32), 0x9a7b4f, x, z, 0.05);
+  yerde(new THREE.CircleGeometry(5, 24), 0x4d7c3a, x, z, 0.09);
+});
 const agaclar = parkAgac.slice();
 function ekAgac(x1, x2, z1, z2, adet){
   for(let i = 0; i < adet; i++){
@@ -241,14 +254,14 @@ function ekAgac(x1, x2, z1, z2, adet){
     agaclar.push([x, 0, z, i, o]); engel(x, z, 0.9 * o, 0.9 * o);
   }
 }
-ekAgac(-DIS + 8, DIS - 8, -DIS + 8, -SINIR - 8, 420); // kuzey ormanı
-ekAgac(-DIS + 8, DIS - 8, SINIR + 8, DIS - 8, 300);   // güney ormanı
+ekAgac(-DIS + 8, DIS - 8, -DIS + 8, -SINIR - 20, 420); // kuzey ormanı
+ekAgac(-DIS + 8, DIS - 8, SINIR + 20, DIS - 8, 300);   // güney ormanı
 cogalt(new THREE.CylinderGeometry(0.4, 0.6, 3, 6).translate(0, 1.5, 0), 0x78350f, agaclar);
 cogalt(new THREE.ConeGeometry(3, 5, 8).translate(0, 5, 0), 0x166534, agaclar);
 cogalt(new THREE.ConeGeometry(2.2, 4, 8).translate(0, 7.5, 0), 0x22803d, agaclar);
 const kaktus = [], kaya = [];
 for(let i = 0; i < 110; i++){
-  const x = rast(SINIR + 10, DIS - 8), z = rast(-SINIR + 5, SINIR - 5), o = rast(0.7, 1.4);
+  const x = rast(SINIR + 22, DIS - 8), z = rast(-SINIR + 5, SINIR - 5), o = rast(0.7, 1.4);
   if(Math.abs(z) < 11 || !bosYer(x, z, 2)) continue;
   if(i % 3){ kaktus.push([x, 0, z, rast(0, 6), o]); engel(x, z, 0.9 * o, 0.9 * o); }
   else { kaya.push([x, 0.5 * o, z, rast(0, 6), o]); engel(x, z, 1.8, 1.8); }
@@ -261,7 +274,7 @@ cogalt(new THREE.DodecahedronGeometry(1.2, 0), 0x8b7355, kaya);
 const otlar = [];
 for(let n = 0; otlar.length < 2600 && n < 9000; n++){
   const x = rast(-DIS + 4, DIS - 4), z = rast(-DIS + 4, DIS - 4);
-  if(Math.abs(x) < SINIR + 2 && Math.abs(z) < SINIR + 2) continue;   // şehir
+  if(Math.abs(x) < SINIR + 16 && Math.abs(z) < SINIR + 16) continue; // şehir ve çevre yolu
   if(x > SINIR && Math.abs(z) < SINIR) continue;                     // çöl
   if(Math.abs(x) < 8 || Math.abs(z) < 8 || Math.hypot(x - GOL.x, z - GOL.z) < GOL.r + 11 || Math.hypot(x - DAG.x, z - DAG.z) < DAG.r) continue;
   otlar.push([x, yukseklik(x, z), z, rast(0, 6), rast(0.7, 1.6)]);
@@ -436,6 +449,28 @@ document.getElementById('degis').onclick = () => {
 document.getElementById('kapat').onclick = () => { galeri.hidden = true; document.body.classList.remove('garajda'); };
 scene.add(araba);
 
+// sokakta park etmiş döner arabaları: yalnız yakındakiler çizilir
+const parkli = [];
+YOLLAR.forEach((yol, i) => [0, 1].forEach(eksen => {
+  for(let k = 0; k < 4; k++){
+    const n = parkli.length, yan = (i + k) % 2 ? 1 : -1;
+    const t = -225 + ((i * 3 + k * 5 + eksen * 2) % 10) * 50 + (k % 2 ? 6 : -6); // ada ortası, kavşak dışında
+    if(yol === 0 && Math.abs(t) < 60) continue;                              // başlangıç yeri boş
+    const x = eksen ? t : yol + yan * 5.7, z = eksen ? yol + yan * 5.7 : t;
+    if(parkli.some(m => Math.hypot(m.position.x - x, m.position.z - z) < 6)) continue;
+    const tur = (i * 5 + k * 7 + eksen * 3) % ARABALAR.length;
+    const m = (modeller[tur] || (modeller[tur] = donerArabasi(ARABALAR[tur]))).clone();
+    m.position.set(x, 0, z);
+    m.rotation.y = eksen ? (yan > 0 ? -Math.PI / 2 : Math.PI / 2) : (yan > 0 ? 0 : Math.PI);
+    m.visible = false; scene.add(m); parkli.push(m);
+    engel(x, z, eksen ? 4.4 : 2.1, eksen ? 2.1 : 4.4);
+  }
+}));
+function parkliGoster(p){
+  for(const m of parkli) m.visible = Math.hypot(m.position.x - p.x, m.position.z - p.z) < 100;
+}
+parkliGoster(araba.position);
+
 // kontroller
 const bas = {};
 ['sol', 'sag', 'gaz', 'fren'].forEach(ad => {
@@ -559,7 +594,7 @@ function trafikGuncelle(dt, p){
   trafik.forEach((a, i) => {
     const onde = a.eksen ? (p.x - a.x) * a.yonu : (p.z - a.z) * a.yonu, yanda = Math.abs(a.eksen ? p.z - a.z : p.x - a.x);
     if(!(onde > 0 && onde < 9 && yanda < 2.5)) a.t += a.v * a.yonu * dt; // önünde oyuncu varsa bekler
-    if(a.t > 297) a.t = -297; else if(a.t < -297) a.t = 297;
+    if(a.t > CEVRE){ a.t = CEVRE; a.yonu = -1; } else if(a.t < -CEVRE){ a.t = -CEVRE; a.yonu = 1; } // uçta geri döner
     // sağ şerit: eksen 0 kuzey-güney, 1 doğu-batı
     a.x = a.eksen ? a.t : a.yol - a.yonu * 3.5;
     a.z = a.eksen ? a.yol + a.yonu * 3.5 : a.t;
@@ -596,7 +631,7 @@ function carpisma(p){
   return carpti;
 }
 function icindeMi(x, z){
-  for(const e of engeller) if(e[1] - e[0] > 2 && x > e[0] - 0.6 && x < e[1] + 0.6 && z > e[2] - 0.6 && z < e[3] + 0.6) return true;
+  for(const e of engeller) if(e[1] - e[0] > 5 && e[3] - e[2] > 5 && x > e[0] - 0.6 && x < e[1] + 0.6 && z > e[2] - 0.6 && z < e[3] + 0.6) return true;
   return false;
 }
 araba.position.set(3.5, 0, 25);
@@ -624,6 +659,7 @@ function dongu(simdi){
   izSayac += Math.abs(hiz) * dt;
   if(kayiyor && izSayac > 0.9){ izSayac = 0; izBirak(p, gidis); }
   trafikGuncelle(dt, p);
+  parkliGoster(p);
   sesGuncelle(gaz, kayiyor);
   const uc = DIS - 3;
   if(Math.abs(p.x) > uc || Math.abs(p.z) > uc){ // duvara çarpınca geri seker
