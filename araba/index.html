@@ -194,7 +194,12 @@ const yapilar = TIPLER.map(() => []);
 const parkAgac = [], kaldirim = {}, cim = {};
 const ada = (grup, w, d, x, y, z) => (grup[w + 'x' + d] || (grup[w + 'x' + d] = {w, d, yer: []})).yer.push([x, y, z]);
 // pizzacı, banka, market, galeri ve 3 benzinci
-const OZEL = [[16, 16], [-16, 16], [16, -16], [-16, -16], [-84, 16], [116, -16], [-16, 184]];
+// [x, z, ön yüzün baktığı yön]
+const PIZZACILAR = [[16, 16, -1], [184, 84, 1], [-184, -84, -1], [84, -216, 1], [-116, 184, 1]];
+const MARKETLER = [[16, -16, -1], [-184, 84, -1], [184, -84, 1], [-84, -184, -1], [116, 216, -1]];
+const GARAJLAR = [[84, 84, 1], [-84, -84, -1], [184, -216, 1]];
+const OTOPARK = {x: 75, z: -25}, COCUK = {x: -75, z: -25};   // bu iki adada bina yok
+const OZEL = [[-16, 16], [-16, -16], [-84, 16], [116, -16], [-16, 184], ...PIZZACILAR, ...MARKETLER, ...GARAJLAR];
 ADALAR.forEach(([x1, x2], i) => ADALAR.forEach(([z1, z2], j) => {
   const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2, w = x2 - x1, d = z2 - z1;
   const cadde = Math.abs(cz) === 125;   // virajlı cadde buradan geçer
@@ -204,6 +209,7 @@ ADALAR.forEach(([x1, x2], i) => ADALAR.forEach(([z1, z2], j) => {
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b], k) => {
     const x = cx + a * 9, z = cz + b * 9;
     if(OZEL.some(o => o[0] === x && o[1] === z)) return; // dükkân ve benzinci arsaları
+    if((cx === OTOPARK.x && cz === OTOPARK.z) || (cx === COCUK.x && cz === COCUK.z)) return;
     if(cadde){ parkAgac.push([x, 0, cz + b * 16, k, 0.7]); engel(x, cz + b * 16, 0.8, 0.8); return; }
     if(park){ parkAgac.push([x, 0, z, k, 0.8]); engel(x, z, 0.9, 0.9); return; }
     const n = (i * 3 + j * 5 + k * 3) % TIPLER.length, t = TIPLER[n];
@@ -787,11 +793,11 @@ function dukkan(x, z, yan, ciz){ // yan: ön yüzün baktığı yön (+1 / -1)
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = yan > 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(g);
   ciz(g); engel(x, z, 13, 13);
 }
-// pizzacı: içi boş, kapıdan girilir. Yerel eksen: ön yüz +z (yola bakar) → dünya (16 - z, 16 + x)
-const pizzaUst = new THREE.Group(); // çatı, tente, tabela: içerideyken gizlenir
-{
-  const g = new THREE.Group(); g.position.set(16, 0, 16); g.rotation.y = -Math.PI / 2; scene.add(g); g.add(pizzaUst);
-  const duvar = (w, h, d, x, z, renk = 0xf3e2c0) => { kutu(g, renk, w, h, d, x, h / 2, z); engel(16 - z, 16 + x, d, w); };
+// pizzacı: içi boş, kapıdan girilir. Yerel ön yüz +z (yola bakar)
+const pizzalar = PIZZACILAR.map(([X, Z, yan]) => {
+  const g = new THREE.Group(); g.position.set(X, 0, Z); g.rotation.y = yan * Math.PI / 2; scene.add(g);
+  const pizzaUst = new THREE.Group(); g.add(pizzaUst); // çatı, tente, tabela: içerideyken gizlenir
+  const duvar = (w, h, d, x, z, renk = 0xf3e2c0) => { kutu(g, renk, w, h, d, x, h / 2, z); engel(X + yan * z, Z - yan * x, d, w); };
   kutu(g, 0xc08457, 12.4, 0.06, 11.6, 0, 0.06, -0.4);                  // zemin
   duvar(13, 4.2, 0.4, 0, -6.2);                                          // arka
   duvar(0.4, 4.2, 11.6, -6.3, -0.4); duvar(0.4, 4.2, 11.6, 6.3, -0.4);   // yanlar
@@ -809,7 +815,8 @@ const pizzaUst = new THREE.Group(); // çatı, tente, tabela: içerideyken gizle
   for(let i = 0; i < 12; i++) kutu(pizzaUst, i % 2 ? 0xffffff : 0xdc2626, 1.05, 0.14, 1.6, -5.8 + i * 1.05, 3.9, 6.2).rotation.x = 0.3;
   const y = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.3), tabela('🍕 PİZZACI', '#b91c1c', '#ffffff'));
   y.position.set(0, 4.95, 5.62); pizzaUst.add(y);
-}
+  return {X, Z, ust: pizzaUst, kapi: {x: X + yan * 11.5, z: Z}, tezgah: {x: X + yan * 1.4, z: Z}};
+});
 dukkan(-16, 16, 1, g => {
   kutu(g, 0xd9d4c7, 13, 9, 11, 0, 4.5, -1);
   kutu(g, 0xb8b2a2, 13.4, 0.5, 3, 0, 0.25, 5.4);                          // basamaklar
@@ -888,8 +895,9 @@ function halka(renk, x, z){
   g.children[0].position.y = 0.2;
   return g;
 }
-const PIZZA = {x: 4.5, z: 16}, BANKA = {x: -4.5, z: 16}, ADRES = {x: 0, z: 0};
-halka(0xff7a1a, PIZZA.x, PIZZA.z); halka(0x22c55e, BANKA.x, BANKA.z);
+const BANKA = {x: -4.5, z: 16}, ADRES = {x: 0, z: 0};
+pizzalar.forEach(d => halka(0xff7a1a, d.kapi.x, d.kapi.z));
+halka(0x22c55e, BANKA.x, BANKA.z);
 const hedefHalka = halka(0xfacc15, 0, 0); hedefHalka.visible = false;
 let siparis = 0, soyma = 0, kacis = 0, ganimet = 0, soyBekle = 0, izSure = [], gorevYazi = '', pizzaBekle = 0;
 function gorev(y){ if(y !== gorevYazi){ gorevYazi = y; gorevEl.textContent = y; gorevEl.hidden = !y; } }
@@ -967,7 +975,7 @@ function isGuncelle(dt, p){
     kirmiziIsik.color.setHex(y ? 0xff2222 : 0x330000); maviIsik.color.setHex(y ? 0x000a33 : 0x2255ff);
   }
   // pizza
-  if(!siparis && !kacis && pizzaBekle <= 0 && yaya && Math.hypot(kisi.position.x - TEZGAH.x, kisi.position.z - TEZGAH.z) < 1.6){
+  if(!siparis && !kacis && pizzaBekle <= 0 && yaya && pizzalar.some(d => Math.hypot(kisi.position.x - d.tezgah.x, kisi.position.z - d.tezgah.z) < 1.6)){
     do{
       const yol = YOLLAR[Math.floor(Math.random() * YOLLAR.length)], t = -225 + Math.floor(Math.random() * 10) * 50, yan = Math.random() < 0.5 ? -1 : 1, e = Math.random() < 0.5;
       ADRES.x = e ? t : yol + yan * 3.8; ADRES.z = e ? yol + yan * 3.8 : t;
@@ -981,7 +989,7 @@ function isGuncelle(dt, p){
   }
   gorev(kacis > 0 ? '🚨 Polisten kaç: ' + Math.ceil(kacis) + ' sn' : soyma > 0 ? '💰 Soyuluyor... ' + Math.ceil(soyma) :
     siparis ? (yaya ? '🍕 Arabaya bin, götür!' : '🍕 ' + ok(p, ADRES) + ' · ' + siparis + '₺') :
-    yaya ? '🍕 Tezgâha yürü' : '🍕 Pizzacıya gir: ' + ok(p, PIZZA));
+    yaya ? '🍕 Tezgâha yürü' : '🍕 Pizzacıya gir: ' + ok(p, enYakin(p, pizzalar).kapi));
 }
 soyEl.onclick = () => { if(!soyEl.hidden){ soyma = 4; soyEl.hidden = true; } };
 let performans = 0;
@@ -1017,9 +1025,12 @@ function haritaCiz(p){
     if(yazi){ harita.fillStyle = '#fff'; harita.fillText(yazi, u, v + 1); }
   };
   harita.font = 'bold 16px sans-serif'; harita.textAlign = 'center'; harita.textBaseline = 'middle';
-  nokta('#ea580c', PIZZA.x, PIZZA.z, 12, 'P');
+  pizzalar.forEach(d => nokta('#ea580c', d.kapi.x, d.kapi.z, 11, 'P'));
   nokta('#15803d', BANKA.x, BANKA.z, 12, 'B');
-  nokta('#0e7490', MARKET.x, MARKET.z, 11, 'M');
+  marketler.forEach(d => nokta('#0e7490', d.kapi.x, d.kapi.z, 10, 'M'));
+  garajlar.forEach(d => nokta('#7e22ce', d.kapi.x, d.kapi.z, 10, '🔧'));
+  nokta('#2563eb', OTOPARK.x, OTOPARK.z, 9, 'O');
+  nokta('#db2777', COCUK.x, COCUK.z, 9, 'Ç');
   nokta('#1d4ed8', GALERI.x, GALERI.z, 11, 'G');
   BENZINCI.forEach(([x, z]) => nokta('#b91c1c', x, z, 10, '⛽'));
   if(siparis) nokta('#facc15', ADRES.x, ADRES.z, 10);
@@ -1031,7 +1042,12 @@ function haritaCiz(p){
   harita.stroke(); harita.fill(); harita.restore();
 }
 // ---- yaya: arabadan inip yürüme ----
-const TEZGAH = {x: 16 + 1.4, z: 16};  // tezgâhın önü
+// en yakın dükkân (kare başında yeni nesne üretmez)
+function enYakin(p, liste){
+  let en = liste[0], u = Infinity;
+  for(const d of liste){ const v = Math.hypot(d.kapi.x - p.x, d.kapi.z - p.z); if(v < u){ u = v; en = d; } }
+  return en;
+}
 let yaya = false, yayaYon = 0, adim = 0, icerde = false;
 const kisi = new THREE.Group(); kisi.visible = false; scene.add(kisi);
 kutu(kisi, 0x2563eb, 0.6, 0.75, 0.34, 0, 1.2, 0);
@@ -1055,7 +1071,8 @@ function inBin(){
     if(icte) kameraDegis();
   } else {
     if(Math.hypot(kisi.position.x - araba.position.x, kisi.position.z - araba.position.z) > 4.5) return duyur('Arabanın yanına git');
-    yaya = false; kisi.visible = false; pizzaUst.visible = galeriUst.visible = true;
+    yaya = false; kisi.visible = false; for(const d of pizzalar) d.ust.visible = true;
+    galeriUst.visible = true;
   }
   inBtn.textContent = yaya ? '🚗' : '🚶';
   document.body.classList.toggle('yaya', yaya);
@@ -1078,9 +1095,10 @@ function yuru(dt, ileri, don){
   adim += Math.abs(v) * 2.4;
   const s = ileri ? Math.sin(adim) * 0.6 : 0;
   bacaklar[0].rotation.x = s; bacaklar[1].rotation.x = -s; kollar[0].rotation.x = -s; kollar[1].rotation.x = s;
-  icerde = q.x > 10.5 && q.x < 22.4 && q.z > 9.8 && q.z < 22.2;
+  icerde = false;
+  for(const d of pizzalar){ const ic_ = Math.abs(q.x - d.X) < 6.2 && Math.abs(q.z - d.Z) < 6.2; d.ust.visible = !ic_; icerde = icerde || ic_; }
   const galeride = q.x > -22.4 && q.x < -10.2 && q.z > -22.4 && q.z < -9.6;
-  pizzaUst.visible = !icerde; galeriUst.visible = !galeride;
+  galeriUst.visible = !galeride;
   icerde = icerde || galeride;
 }
 
@@ -1186,13 +1204,13 @@ function onar(){
   parcalar.forEach(q => { q.m.visible = false; });
 }
 // ---- market, galeri, benzinciler ----
-dukkan(16, -16, -1, g => {
+MARKETLER.forEach(([X, Z, yan]) => dukkan(X, Z, yan, g => {
   kutu(g, 0xfef3c7, 13, 5, 12, 0, 2.5, -0.5); kutu(g, 0x15803d, 13.4, 0.7, 12.4, 0, 5.3, -0.5);
   [-3.8, 3.8].forEach(u => kutu(g, 0x7dd3fc, 4, 2.6, 0.2, u, 1.8, 5.55));
   kutu(g, 0x334155, 2.4, 3, 0.2, 0, 1.5, 5.56);
   [-5, -3.6, 3.6, 5].forEach((u, i) => kutu(g, [0xef4444, 0xf97316, 0x84cc16, 0xfacc15][i], 1.1, 0.7, 0.9, u, 0.45, 6.1)); // manav kasaları
   const y = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.6), tabela('🛒 MARKET', '#15803d', '#ffffff')); y.position.set(0, 4.1, 5.58); g.add(y);
-});
+}));
 // galeri: içi boş, kapıdan girilir. Yerel ön yüz +z → dünya (-16 + z, -16 - x)
 const galeriUst = new THREE.Group(); // çatı ve tabela: içerideyken gizlenir
 {
@@ -1227,7 +1245,10 @@ BENZINCI.forEach(([x, z]) => {
 });
 
 // ---- açlık, benzin, araba çalıp satma ----
-const MARKET = {x: 8.5, z: -16}, GALERI = {x: -4.5, z: -16};
+const marketler = MARKETLER.map(([X, Z, yan]) => ({kapi: {x: X + yan * 7.5, z: Z}}));
+const garajlar = GARAJLAR.map(([X, Z, yan]) => ({kapi: {x: X + yan * 11.5, z: Z}}));
+garajlar.forEach(d => halka(0xa855f7, d.kapi.x, d.kapi.z));
+const GALERI = {x: -4.5, z: -16};
 halka(0x38bdf8, GALERI.x, GALERI.z);
 let tokluk = Number(localStorage.getItem('tok') || 100), benzin = Number(localStorage.getItem('benzin') || 100);
 let calinti = null, islem = null, barYazi = '';
@@ -1264,7 +1285,7 @@ function ihtiyacGuncelle(dt, p){
   else if(yaya){
     const q = kisi.position, m = !calinti && !kacis && parkli.find(m => !m.userData.yok && Math.hypot(m.position.x - q.x, m.position.z - q.z) < 3.4);
     if(m){ ad = '🔓 Arabayı çal'; is = () => cal(m); }
-    else if(Math.hypot(q.x - MARKET.x, q.z - MARKET.z) < 3.5 && tokluk < 95){
+    else if(marketler.some(d => Math.hypot(q.x - d.kapi.x, q.z - d.kapi.z) < 3.5) && tokluk < 95){
       ad = '🍔 Yemek al — 50₺';
       is = () => { if(para < 50) return duyur('Paran yetmiyor'); para -= 50; tokluk = 100; paraYaz(); kaydet(); duyur('Karnın doydu 😋'); };
     }
@@ -1276,6 +1297,9 @@ function ihtiyacGuncelle(dt, p){
         if(para < 2) { benzin = Math.max(benzin, 25); return duyur('Paran yok, biraz benzin verildi'); }
         const od = Math.min(para, tutar); para -= od; benzin = Math.min(100, benzin + od / 2); paraYaz(); kaydet(); duyur('⛽ Dolduruldu');
       };
+    } else if(!calinti && !kacis && garajlar.some(d => yakin(p, d.kapi))){
+      ad = '🔧 Garaja gir';
+      is = () => { onar(); document.getElementById('degis').onclick(); };
     } else if(calinti && !kacis && yakin(p, GALERI)){
       const t = satisBedeli();
       ad = '💰 Arabayı sat — ' + t + '₺';
@@ -1287,6 +1311,44 @@ function ihtiyacGuncelle(dt, p){
   if(islemEl.hidden === !!ad) islemEl.hidden = !ad;
 }
 islemEl.onclick = () => { if(islem) islem(); };
+// ---- 3 garaj ----
+GARAJLAR.forEach(([X, Z, yan]) => dukkan(X, Z, yan, g => {
+  kutu(g, 0x94a3b8, 13, 6, 11, 0, 3, -1); kutu(g, 0x475569, 13.4, 0.6, 11.4, 0, 6.2, -1);
+  [-3.2, 3.2].forEach(u => { kutu(g, 0x334155, 5, 3.8, 0.2, u, 1.9, 4.55); for(let i = 0; i < 4; i++) kutu(g, 0x64748b, 4.8, 0.08, 0.24, u, 0.7 + i * 0.85, 4.56); });
+  const y = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.5), tabela('🔧 GARAJ', '#7e22ce', '#ffffff')); y.position.set(0, 5, 4.6); g.add(y);
+}));
+// ---- otopark: çizgili asfalt, park etmiş (çalınabilir) arabalar ----
+{
+  const {x, z} = OTOPARK, cizgi = [];
+  yerde(new THREE.PlaneGeometry(34, 34), 0x565e6b, x, z, 0.055);
+  [-10, 10].forEach(dz => { for(let i = 0; i <= 8; i++) cizgi.push([x - 16 + i * 4, 0.07, z + dz]); });
+  cogalt(new THREE.PlaneGeometry(0.15, 6).rotateX(-Math.PI / 2), 0xf8fafc, cizgi);
+  [[-14, -10], [-6, -10], [2, -10], [10, -10], [-10, 10], [-2, 10], [14, 10]].forEach(([a, b], i) => {
+    const tur = (i * 3 + 1) % ARABALAR.length, m = kopya(modelAl(tur));
+    m.position.set(x + a, 0, z + b); m.rotation.y = b < 0 ? Math.PI : 0; m.visible = false; scene.add(m); parkli.push(m);
+    engel(x + a, z + b, 2.1, 4.4); m.userData = {tur, engel: engeller[engeller.length - 1]};
+  });
+  const t = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.5), tabela('🅿️ OTOPARK', '#1d4ed8', '#ffffff')); t.material.side = THREE.DoubleSide;
+  t.position.set(x, 3.6, z + 17); scene.add(t);
+  [-2.8, 2.8].forEach(a => { kutu(scene, 0x374151, 0.2, 3.6, 0.2, x + a, 1.8, z + 17); engel(x + a, z + 17, 0.3, 0.3); });
+}
+// ---- çocuk parkı: kaydırak, salıncak, tahterevalli, kum havuzu ----
+{
+  const {x, z} = COCUK, g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  yerde(new THREE.PlaneGeometry(33, 33), 0x5c9c46, x, z, 0.055);
+  // kaydırak
+  kutu(g, 0x2563eb, 2, 0.2, 2, -8, 2.4, -8); [[-9, -9], [-7, -9], [-9, -7], [-7, -7]].forEach(([a, b]) => kutu(g, 0xfacc15, 0.18, 2.4, 0.18, a, 1.2, b));
+  kutu(g, 0xdc2626, 1.2, 0.15, 4.4, -8, 1.25, -5).rotation.x = 0.55; kutu(g, 0x475569, 1, 0.12, 3.2, -8, 1.25, -10).rotation.x = -0.9;
+  // salıncak
+  [-4, 4].forEach(a => kutu(g, 0xdc2626, 0.25, 3.4, 0.25, 7 + a, 1.7, -7)); kutu(g, 0xdc2626, 8.4, 0.25, 0.25, 7, 3.4, -7);
+  [-2, 2].forEach(a => { [-0.4, 0.4].forEach(b => kutu(g, 0x111827, 0.06, 2.6, 0.06, 7 + a + b, 2.1, -7)); kutu(g, 0xfacc15, 1, 0.12, 0.5, 7 + a, 0.8, -7); });
+  // tahterevalli
+  kutu(g, 0x7c3aed, 0.6, 0.8, 0.8, -7, 0.4, 7); kutu(g, 0xf97316, 6, 0.18, 0.7, -7, 0.9, 7).rotation.z = 0.18;
+  // kum havuzu ve çocuklar
+  kutu(g, 0xe8d9a0, 6, 0.2, 6, 7, 0.1, 7); [[-3.1, 0, 0.3, 6.4], [3.1, 0, 0.3, 6.4], [0, -3.1, 6.4, 0.3], [0, 3.1, 6.4, 0.3]].forEach(([a, b, w, d]) => kutu(g, 0x92400e, w, 0.4, d, 7 + a, 0.2, 7 + b));
+  [[6, 6, 0xef4444], [8, 8.4, 0x3b82f6], [-4, 6, 0xec4899], [2, 0, 0x22c55e]].forEach(([a, b, r]) => { kutu(g, r, 0.4, 0.5, 0.26, a, 0.75, b); kutu(g, 0xf1c27d, 0.3, 0.3, 0.28, a, 1.17, b); kutu(g, 0x1f2937, 0.34, 0.5, 0.2, a, 0.25, b); });
+  [[-8, -7.5, 3, 6], [7, -7, 8.6, 1], [-7, 7, 6, 1], [7, 7, 6.6, 6.6]].forEach(([a, b, w, d]) => engel(x + a, z + b, w, d));
+}
 let gidis = 0, izSayac = 0;
 const hedef = new THREE.Vector3();
 // arabanın ön ve arka ucu binaya girerse dışarı itilir
