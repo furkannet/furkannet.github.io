@@ -57,7 +57,7 @@ gunes.position.set(3, 8, 5);
 scene.add(gunes);
 
 // düz alan: karolu doku sayesinde hız hissedilir
-const SINIR = 150;
+const SINIR = 300;
 const tuval = document.createElement('canvas');
 tuval.width = tuval.height = 64;
 const c = tuval.getContext('2d');
@@ -108,8 +108,10 @@ const bariyer = new THREE.BoxGeometry(4, 1, 0.8);
 cogalt(bariyer, 0xdc2626, kirmizi); cogalt(bariyer, 0xf1f5f9, beyaz);
 
 // ===== ŞEHİR: 5x5 yol ızgarası, aralarında yapı adaları =====
-const YOLLAR = [-100, -50, 0, 50, 100], YARI = 7;
-const ADALAR = [[-148, -107], [-93, -57], [-43, -7], [7, 43], [57, 93], [107, 148]];
+const YOLLAR = [], YARI = 7;
+for(let y = -250; y <= 250; y += 50) YOLLAR.push(y);
+// yolların arasında ve kenarlarda kalan yapı adaları
+const ADALAR = [[2 - SINIR, -YARI - 250], ...YOLLAR.slice(1).map(y => [y - 50 + YARI, y - YARI]), [250 + YARI, SINIR - 2]];
 const engeller = []; // [x1, x2, z1, z2]
 function engel(x, z, w, d){ engeller.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2]); }
 
@@ -129,21 +131,22 @@ const TIPLER = [ // [en, boy, derinlik, duvar, cam]
   [13, 22, 13, '#64748b', '#93c5fd'], [13, 12, 13, '#b45c4a', '#fde68a']
 ];
 const yapilar = TIPLER.map(() => []);
-const parkAgac = [], kaldirim = new Map();
-const ada = (w, d) => kaldirim.get(w + 'x' + d) || kaldirim.set(w + 'x' + d, new THREE.PlaneGeometry(w, d)).get(w + 'x' + d);
+const parkAgac = [], kaldirim = {}, cim = {};
+const ada = (grup, w, d, x, y, z) => (grup[w + 'x' + d] || (grup[w + 'x' + d] = {w, d, yer: []})).yer.push([x, y, z]);
 ADALAR.forEach(([x1, x2], i) => ADALAR.forEach(([z1, z2], j) => {
   const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2, w = x2 - x1, d = z2 - z1;
   const park = (i * 7 + j * 3) % 8 === 2;
-  yerde(ada(w, d), 0xb8bec9, cx, cz, 0.03);
-  if(park) yerde(ada(w - 5, d - 5), 0x4d7c3a, cx, cz, 0.05);
+  ada(kaldirim, w, d, cx, 0.03, cz);
+  if(park) ada(cim, w - 5, d - 5, cx, 0.05, cz);
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b], k) => {
-    const x = cx + a * 8.5, z = cz + b * 8.5;
+    const x = cx + a * 9, z = cz + b * 9;
     if(park){ parkAgac.push([x, 0, z, k, 0.8]); engel(x, z, 0.9, 0.9); return; }
     const n = (i * 3 + j * 5 + k) % 4, t = TIPLER[n];
     yapilar[n].push([x, t[1] / 2, z]);
     engel(x, z, t[0], t[2]);
   });
 }));
+[[kaldirim, 0xb8bec9], [cim, 0x4d7c3a]].forEach(([grup, renk]) => Object.values(grup).forEach(a => cogalt(new THREE.PlaneGeometry(a.w, a.d).rotateX(-Math.PI / 2), renk, a.yer)));
 TIPLER.forEach(([w, h, d, duvar, cam], n) => {
   const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv;
   for(let i = 0; i < 24; i++){
@@ -158,8 +161,8 @@ TIPLER.forEach(([w, h, d, duvar, cam], n) => {
 
 // ağaçlar: parklarda ve şehrin dışında
 const agaclar = parkAgac.slice();
-for(let i = 0; i < 90; i++){
-  const a = i / 90 * Math.PI * 2, r = 1.14 + (i * 37 % 11) / 40, c = Math.cos(a), t = Math.sin(a), k = SINIR * r / Math.max(Math.abs(c), Math.abs(t));
+for(let i = 0; i < 180; i++){
+  const a = i / 180 * Math.PI * 2, r = 1.07 + (i * 37 % 11) / 80, c = Math.cos(a), t = Math.sin(a), k = SINIR * r / Math.max(Math.abs(c), Math.abs(t));
   agaclar.push([c * k, 0, t * k, i, 0.8 + (i * 13 % 7) / 10]);
 }
 cogalt(new THREE.CylinderGeometry(0.4, 0.6, 3, 6).translate(0, 1.5, 0), 0x78350f, agaclar);
@@ -169,7 +172,7 @@ cogalt(new THREE.ConeGeometry(2.2, 4, 8).translate(0, 7.5, 0), 0x22803d, agaclar
 // yol çizgileri ve yaya geçitleri
 const orta = [], gecit = [];
 YOLLAR.forEach(y => {
-  for(let t = -146; t <= 146; t += 6){
+  for(let t = 4 - SINIR; t <= SINIR - 4; t += 6){
     if(YOLLAR.some(k => Math.abs(t - k) < YARI + 5)) continue;
     orta.push([y, 0.04, t], [t, 0.04, y, Math.PI / 2]);
   }
@@ -187,13 +190,13 @@ cogalt(new THREE.PlaneGeometry(0.8, 2.6).rotateX(-Math.PI / 2), 0xf8fafc, gecit)
 const LAMBA = [0, 1].map(() => [0, 1, 2].map(() => new THREE.MeshBasicMaterial({color: 0x333333})));
 const direkler = [], kutular = [], lambaYer = [[], []];
 YOLLAR.forEach(x => YOLLAR.forEach(z => [[1, 1, 0], [-1, -1, 0], [1, -1, 1], [-1, 1, 1]].forEach(([a, b, yon]) => {
-  const px = x + a * 8, pz = z + b * 8;
+  const px = x + a * 7.5, pz = z + b * 7.5;
   direkler.push([px, 2, pz]); kutular.push([px, 4.6, pz]); lambaYer[yon].push([px, pz]);
   engel(px, pz, 0.4, 0.4);
 })));
 cogalt(new THREE.CylinderGeometry(0.14, 0.16, 4, 6), 0x374151, direkler);
 cogalt(new THREE.BoxGeometry(0.5, 1.4, 0.5), 0x111827, kutular);
-const top = new THREE.SphereGeometry(0.17, 8, 6);
+const top = new THREE.SphereGeometry(0.17, 6, 4);
 lambaYer.forEach((yerler, yon) => LAMBA[yon].forEach((mal, r) => {
   const m = new THREE.InstancedMesh(top, mal, yerler.length * 2);
   yerler.forEach(([x, z], i) => [-1, 1].forEach((o, k) => {
@@ -276,8 +279,9 @@ function carpisma(p){
   for(let u = -1; u <= 1; u += 2){
     const x = p.x - Math.sin(yon) * u * 1.3, z = p.z - Math.cos(yon) * u * 1.3;
     for(const e of engeller){
-      if(x <= e[0] - R || x >= e[1] + R || z <= e[2] - R || z >= e[3] + R) continue;
-      const sol = x - e[0] + R, sag = e[1] + R - x, on = z - e[2] + R, arka = e[3] + R - z, az = Math.min(sol, sag, on, arka);
+      const r = e[1] - e[0] < 2 ? 0.5 : R; // direk ve ağaç gövdesi incedir
+      if(x <= e[0] - r || x >= e[1] + r || z <= e[2] - r || z >= e[3] + r) continue;
+      const sol = x - e[0] + r, sag = e[1] + r - x, on = z - e[2] + r, arka = e[3] + r - z, az = Math.min(sol, sag, on, arka);
       if(az === sol) p.x -= sol; else if(az === sag) p.x += sag; else if(az === on) p.z -= on; else p.z += arka;
       carpti = true;
       break;
