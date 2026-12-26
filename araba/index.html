@@ -13,7 +13,9 @@ button.bas{background:#2563ebcc}
 #sag{left:calc(108px + env(safe-area-inset-left));bottom:16px}
 #gaz{right:calc(16px + env(safe-area-inset-right));bottom:16px}
 #fren{right:calc(108px + env(safe-area-inset-right));bottom:16px}
-#hiz{position:fixed;top:8px;left:50%;transform:translateX(-50%);color:#fff;background:#0f172a99;border-radius:12px;padding:5px 14px;font-weight:700;font-size:18px}
+#kadran{position:fixed;left:50%;bottom:4px;width:128px;height:128px;transform:translateX(-50%);pointer-events:none}
+#hiz{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);color:#fff;font-weight:800;font-size:15px;white-space:nowrap;pointer-events:none}
+#ses{right:calc(84px + env(safe-area-inset-right));top:10px;width:48px;height:48px;font-size:20px}
 #degis{right:calc(12px + env(safe-area-inset-right));top:10px;width:64px;height:64px}
 #ad{position:fixed;top:48px;left:50%;transform:translateX(-50%);color:#fff;font-weight:700;font-size:16px;text-shadow:0 1px 3px #000;white-space:nowrap}
 #para{position:fixed;left:calc(12px + env(safe-area-inset-left));top:8px;color:#fde047;background:#0f172a99;border-radius:12px;padding:5px 12px;font-weight:700;font-size:18px}
@@ -31,14 +33,16 @@ button.bas{background:#2563ebcc}
 #al{background:#16a34a}
 #yukselt{background:#a16207}
 #ad{z-index:6}
-body.garajda #sol,body.garajda #sag,body.garajda #gaz,body.garajda #fren,body.garajda #degis,body.garajda #hiz{display:none}
+body.garajda #sol,body.garajda #sag,body.garajda #gaz,body.garajda #fren,body.garajda #degis,body.garajda #hiz,body.garajda #kadran,body.garajda #ses{display:none}
 body.garajda #ad{top:96px}
 body.garajda #para{z-index:6}
-#fps{position:fixed;bottom:2px;left:50%;transform:translateX(-50%);color:#fff;font-size:11px}
+#fps{position:fixed;top:78px;right:14px;color:#fff;font-size:11px}
 </style>
 </head>
 <body>
+<canvas id="kadran" width="256" height="256"></canvas>
 <div id="hiz">0 km/s</div>
+<button id="ses">🔊</button>
 <div id="fps"></div>
 <div id="ad"></div>
 <button id="degis">🚗</button>
@@ -57,7 +61,7 @@ body.garajda #para{z-index:6}
 (() => {
 const DPR = Math.min(2, window.devicePixelRatio || 1);
 const renderer = new THREE.WebGLRenderer({antialias: false});
-document.body.appendChild(renderer.domElement);
+document.body.insertBefore(renderer.domElement, document.body.firstChild);
 const scene = new THREE.Scene();
 const gok = document.createElement('canvas');
 gok.width = 2; gok.height = 128;
@@ -448,6 +452,131 @@ addEventListener('blur', () => { for(const k in tus) tus[k] = false; });
 
 const hizEl = document.getElementById('hiz'), fpsEl = document.getElementById('fps');
 let hiz = 0, yon = 0, direksiyon = 0, son = 0, kare = 0, kareT = 0, sonKmh = 0;
+// ---- hız göstergesi: ibreli kadran, yalnız hız değişince çizilir ----
+const kg = document.getElementById('kadran').getContext('2d');
+function kadranCiz(kmh){
+  const aci = v => Math.PI * (0.75 + 1.5 * Math.min(1, v / 260));
+  kg.clearRect(0, 0, 256, 256);
+  kg.fillStyle = 'rgba(10,15,30,0.75)'; kg.beginPath(); kg.arc(128, 128, 124, 0, Math.PI * 2); kg.fill();
+  kg.lineWidth = 8; kg.strokeStyle = '#94a3b8'; kg.beginPath(); kg.arc(128, 128, 112, aci(0), aci(260)); kg.stroke();
+  kg.strokeStyle = '#ef4444'; kg.beginPath(); kg.arc(128, 128, 112, aci(200), aci(260)); kg.stroke();
+  kg.font = 'bold 19px sans-serif'; kg.textAlign = 'center'; kg.textBaseline = 'middle';
+  for(let v = 0; v <= 260; v += 20){
+    const c = Math.cos(aci(v)), t = Math.sin(aci(v));
+    kg.strokeStyle = '#fff'; kg.lineWidth = v % 40 ? 2 : 4;
+    kg.beginPath(); kg.moveTo(128 + c * 108, 128 + t * 108); kg.lineTo(128 + c * 94, 128 + t * 94); kg.stroke();
+    if(!(v % 40)){ kg.fillStyle = '#fff'; kg.fillText(v, 128 + c * 74, 128 + t * 74); }
+  }
+  const c = Math.cos(aci(kmh)), t = Math.sin(aci(kmh));
+  kg.strokeStyle = '#ff5a36'; kg.lineWidth = 6; kg.beginPath(); kg.moveTo(128, 128); kg.lineTo(128 + c * 100, 128 + t * 100); kg.stroke();
+  kg.fillStyle = '#e5e7eb'; kg.beginPath(); kg.arc(128, 128, 12, 0, Math.PI * 2); kg.fill();
+}
+kadranCiz(0);
+
+// ---- motor ve lastik sesi: dosya yok, tarayıcıda üretilir; ilk dokunuşta başlar ----
+let ses = null, sesAcik = localStorage.getItem('ses') !== '0';
+function sesBaslat(){
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if(ses){ if(ses.ac.state === 'suspended') ses.ac.resume(); return; }
+  if(!AC) return;
+  const ac = new AC(), ana = ac.createGain(), filtre = ac.createBiquadFilter(), motor = ac.createGain();
+  ana.connect(ac.destination);
+  filtre.type = 'lowpass'; filtre.frequency.value = 600;
+  motor.gain.value = 0.08; filtre.connect(motor); motor.connect(ana);
+  const osc = ['sawtooth', 'square'].map(tip => { const o = ac.createOscillator(); o.type = tip; o.frequency.value = 40; o.connect(filtre); o.start(); return o; });
+  const buf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), v = buf.getChannelData(0);
+  for(let i = 0; i < v.length; i++) v[i] = Math.random() * 2 - 1;
+  const gurultu = ac.createBufferSource(), band = ac.createBiquadFilter(), ciglik = ac.createGain();
+  gurultu.buffer = buf; gurultu.loop = true; band.type = 'bandpass'; band.frequency.value = 1400; band.Q.value = 6;
+  ciglik.gain.value = 0; gurultu.connect(band); band.connect(ciglik); ciglik.connect(ana); gurultu.start();
+  ses = {ac, ana, filtre, osc, ciglik};
+}
+function sesGuncelle(gazda, kayiyor){
+  if(!ses) return;
+  const v = Math.abs(hiz), vites = Math.min(5, Math.floor(v / 12)), devir = v < 0.5 ? (gazda ? 0.4 : 0) : 0.25 + (v - vites * 12) / 16;
+  const f = 38 + devir * 90 + vites * 6, t = ses.ac.currentTime;
+  ses.ana.gain.setTargetAtTime(sesAcik && galeri.hidden ? 1 : 0, t, 0.05);
+  ses.osc[0].frequency.setTargetAtTime(f, t, 0.05);
+  ses.osc[1].frequency.setTargetAtTime(f * 0.5, t, 0.05);
+  ses.filtre.frequency.setTargetAtTime(350 + devir * 900 + (gazda ? 400 : 0), t, 0.05);
+  ses.ciglik.gain.setTargetAtTime(kayiyor ? 0.12 : 0, t, 0.05);
+}
+['pointerdown', 'keydown'].forEach(o => addEventListener(o, sesBaslat));
+const sesEl = document.getElementById('ses');
+sesEl.textContent = sesAcik ? '🔊' : '🔇';
+sesEl.onclick = () => { sesAcik = !sesAcik; sesEl.textContent = sesAcik ? '🔊' : '🔇'; localStorage.setItem('ses', sesAcik ? '1' : '0'); };
+
+// ---- lastik izleri: sabit sayıda iz, en eskisi yeniden kullanılır ----
+const IZ_SAYI = 500;
+const izler = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.32, 1.3).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({color: 0x111111, transparent: true, opacity: 0.55, depthWrite: false}), IZ_SAYI);
+const izNesne = new THREE.Object3D();
+izNesne.scale.setScalar(0); izNesne.updateMatrix();
+for(let i = 0; i < IZ_SAYI; i++) izler.setMatrixAt(i, izNesne.matrix);
+izNesne.scale.setScalar(1);
+izler.frustumCulled = false; scene.add(izler);
+let izSira = 0;
+function izBirak(p, aci){
+  const ix = -Math.sin(yon), iz = -Math.cos(yon);
+  for(const yan of [-0.9, 0.9]){
+    const x = p.x - ix * 1.35 - iz * yan, z = p.z - iz * 1.35 + ix * yan;
+    izNesne.position.set(x, yukseklik(x, z) + 0.07, z); izNesne.rotation.y = aci; izNesne.updateMatrix();
+    izler.setMatrixAt(izSira, izNesne.matrix);
+    izSira = (izSira + 1) % IZ_SAYI;
+  }
+  izler.instanceMatrix.needsUpdate = true;
+}
+
+// ---- trafik: şehir yollarında sağ şeritte giden arabalar (hepsi 3 çizim) ----
+function kalip(noktalar, en){
+  const sekil = new THREE.Shape();
+  noktalar.forEach(([z, y], i) => i ? sekil.lineTo(-z, y) : sekil.moveTo(-z, y));
+  return new THREE.ExtrudeGeometry(sekil, {depth: en, bevelEnabled: false}).translate(0, 0, -en / 2).rotateY(Math.PI / 2);
+}
+function birlestir(geolar){
+  const poz = [], nor = [];
+  geolar.forEach(g => { const d = g.index ? g.toNonIndexed() : g; poz.push(...d.attributes.position.array); nor.push(...d.attributes.normal.array); });
+  const b = new THREE.BufferGeometry();
+  b.setAttribute('position', new THREE.Float32BufferAttribute(poz, 3));
+  b.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return b;
+}
+const trafik = [];
+YOLLAR.forEach((yol, i) => [0, 1].forEach(eksen => {
+  const yonu = (i + eksen) % 2 ? 1 : -1;
+  for(let k = 0; k < 2; k++) trafik.push({eksen, yol, yonu, t: (i * 97 + eksen * 211 + k * 300) % 596 - 298, v: 8 + (i * 5 + k * 3 + eksen) % 7, x: 0, z: 0});
+}));
+const tGovde = new THREE.InstancedMesh(kalip([[-2.1, 0.45], [-2.05, 0.95], [-1, 1.1], [1.9, 1.15], [2.1, 0.95], [2.1, 0.45]], 1.85), new THREE.MeshLambertMaterial(), trafik.length);
+const tCam = new THREE.InstancedMesh(kalip([[-1, 1.1], [-0.35, 1.7], [0.95, 1.7], [1.55, 1.14]], 1.65), M(0x1e3a5f), trafik.length);
+const teker = [];
+[-1.35, 1.35].forEach(z => [-0.85, 0.85].forEach(x => teker.push(new THREE.CylinderGeometry(0.42, 0.42, 0.32, 10).rotateZ(Math.PI / 2).translate(x, 0.42, z))));
+const tTeker = new THREE.InstancedMesh(birlestir(teker), M(0x111827), trafik.length);
+const boya = new THREE.Color();
+trafik.forEach((a, i) => tGovde.setColorAt(i, boya.setHex([0xdc2626, 0xf8fafc, 0x2563eb, 0xfacc15, 0x16a34a, 0x9ca3af, 0x111827][i % 7])));
+[tGovde, tCam, tTeker].forEach(m => { m.frustumCulled = false; scene.add(m); });
+const tn = new THREE.Object3D();
+function trafikGuncelle(dt, p){
+  trafik.forEach((a, i) => {
+    const onde = a.eksen ? (p.x - a.x) * a.yonu : (p.z - a.z) * a.yonu, yanda = Math.abs(a.eksen ? p.z - a.z : p.x - a.x);
+    if(!(onde > 0 && onde < 9 && yanda < 2.5)) a.t += a.v * a.yonu * dt; // önünde oyuncu varsa bekler
+    if(a.t > 297) a.t = -297; else if(a.t < -297) a.t = 297;
+    // sağ şerit: eksen 0 kuzey-güney, 1 doğu-batı
+    a.x = a.eksen ? a.t : a.yol - a.yonu * 3.5;
+    a.z = a.eksen ? a.yol + a.yonu * 3.5 : a.t;
+    tn.position.set(a.x, 0, a.z);
+    tn.rotation.y = a.eksen ? -a.yonu * Math.PI / 2 : (a.yonu > 0 ? Math.PI : 0);
+    tn.updateMatrix();
+    tGovde.setMatrixAt(i, tn.matrix); tCam.setMatrixAt(i, tn.matrix); tTeker.setMatrixAt(i, tn.matrix);
+    const dx = p.x - a.x, dz = p.z - a.z, u = Math.hypot(dx, dz);
+    if(u < 3){ // çarpışma
+      const n = u || 1;
+      p.x = a.x + dx / n * 3; p.z = a.z + dz / n * 3;
+      hiz *= -0.3;
+    }
+  });
+  tGovde.instanceMatrix.needsUpdate = tCam.instanceMatrix.needsUpdate = tTeker.instanceMatrix.needsUpdate = true;
+}
+let gidis = 0, izSayac = 0;
 const hedef = new THREE.Vector3();
 // arabanın ön ve arka ucu binaya girerse dışarı itilir
 const R = 1.1;
@@ -476,18 +605,26 @@ function dongu(simdi){
   requestAnimationFrame(dongu);
   const dt = Math.min(0.05, (simdi - son) / 1000 || 0);
   son = simdi;
-  if(!galeri.hidden){ tabla.rotation.y += dt * 0.6; return renderer.render(garajSahne, garajKamera); }
+  if(!galeri.hidden){ sesGuncelle(false, false); tabla.rotation.y += dt * 0.6; return renderer.render(garajSahne, garajKamera); }
   const gaz = bas.gaz || tus.w || tus.arrowup, fren = bas.fren || tus.s || tus.arrowdown;
   const don = (bas.sol || tus.a || tus.arrowleft ? 1 : 0) - (bas.sag || tus.d || tus.arrowright ? 1 : 0);
   if(gaz) hiz += (hiz < 0 ? 30 : ivme) * dt;
-  if(fren) hiz -= (hiz > 0 ? 30 : 8) * dt;
+  if(fren) hiz -= (hiz > 0 ? (don && hiz > 12 ? 9 : 30) : 8) * dt;
   if(!gaz && !fren) hiz -= Math.sign(hiz) * Math.min(Math.abs(hiz), 6 * dt);
   hiz = Math.max(-10, Math.min(enHiz, hiz));
   direksiyon += (don * 0.5 - direksiyon) * Math.min(1, dt * 8);
   yon += direksiyon * Math.max(-1, Math.min(1, hiz / 8)) * 3 * dt;
   const p = araba.position;
-  p.x -= Math.sin(yon) * hiz * dt;
-  p.z -= Math.cos(yon) * hiz * dt;
+  // dönerken frene basınca ya da hızlı keskin dönüşte arka kayar
+  const tutus = fren && don && hiz > 12 ? 1.6 : don && hiz > 28 ? 3.5 : 12;
+  gidis += (yon - gidis) * Math.min(1, dt * tutus);
+  const kayiyor = Math.abs(yon - gidis) > 0.13 && Math.abs(hiz) > 10 && p.y < 0.5 + yukseklik(p.x, p.z);
+  p.x -= Math.sin(gidis) * hiz * dt;
+  p.z -= Math.cos(gidis) * hiz * dt;
+  izSayac += Math.abs(hiz) * dt;
+  if(kayiyor && izSayac > 0.9){ izSayac = 0; izBirak(p, gidis); }
+  trafikGuncelle(dt, p);
+  sesGuncelle(gaz, kayiyor);
   const uc = DIS - 3;
   if(Math.abs(p.x) > uc || Math.abs(p.z) > uc){ // duvara çarpınca geri seker
     p.x = Math.max(-uc, Math.min(uc, p.x));
@@ -532,7 +669,7 @@ function dongu(simdi){
   renderer.render(scene, camera);
 
   const kmh = Math.round(Math.abs(hiz) * 3.6);
-  if(kmh !== sonKmh){ sonKmh = kmh; hizEl.textContent = kmh + ' km/s'; }
+  if(kmh !== sonKmh){ sonKmh = kmh; hizEl.textContent = kmh + ' km/s'; kadranCiz(kmh); }
   // kare hızı düşerse çözünürlüğü küçült, rahatlarsa büyüt
   kare++;
   if(simdi - kareT > 1000){
