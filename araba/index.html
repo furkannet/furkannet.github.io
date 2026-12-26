@@ -21,6 +21,8 @@ button.bas{background:#2563ebcc}
 #galeri[hidden]{display:none}
 #liste{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 button.arac,#kapat{position:static;width:auto;height:auto;min-height:48px;border-radius:12px;font-size:14px;padding:8px;touch-action:pan-y}
+.kutucuk{display:flex;flex-direction:column;gap:4px}
+button.arac.yukselt{background:#a16207;min-height:40px}
 button.arac.benim{background:#166534}
 button.arac.secili{background:#2563eb}
 #kapat{width:100%;margin-bottom:8px;background:#b91c1c}
@@ -185,7 +187,25 @@ yerde(new THREE.CircleGeometry(GOL.r, 40), 0x2b7fd4, GOL.x, GOL.z, 0.06);
 });
 // tırmanılabilen dağ: kesik koni; yukseklik() hem çizimle hem arabayla aynı
 const DAG = {x: 260, z: 410, r: 95, tepe: 12, h: 42};
-const yukseklik = (x, z) => DAG.h * Math.max(0, Math.min(1, (DAG.r - Math.hypot(x - DAG.x, z - DAG.z)) / (DAG.r - DAG.tepe)));
+// küçük tepeler: [x, z, yarıçap, yükseklik]
+const TEPELER = [[-90, -390, 30, 6], [-200, -440, 24, 5], [80, -370, 26, 5], [190, -450, 34, 8], [330, -400, 28, 6], [-380, -390, 36, 8],
+  [-90, 380, 28, 6], [-210, 450, 34, 8], [-370, 370, 26, 5], [90, 450, 22, 4], [420, 390, 24, 5], [-400, -180, 30, 6], [-410, 190, 30, 6],
+  [380, -170, 26, 5], [440, 90, 32, 7], [370, 200, 22, 4]];
+function yukseklik(x, z){
+  let y = DAG.h * Math.max(0, Math.min(1, (DAG.r - Math.hypot(x - DAG.x, z - DAG.z)) / (DAG.r - DAG.tepe)));
+  for(const t of TEPELER){
+    const dx = x - t[0], dz = z - t[1], u = dx * dx + dz * dz;
+    if(u < t[2] * t[2]){ const c = Math.cos(Math.sqrt(u) / t[2] * Math.PI / 2); y = Math.max(y, t[3] * c * c); }
+  }
+  return y;
+}
+const bosYer = (x, z, pay) => Math.hypot(x - DAG.x, z - DAG.z) > DAG.r + pay && TEPELER.every(t => Math.hypot(x - t[0], z - t[1]) > t[2] + pay);
+TEPELER.forEach(([x, z, r, h]) => {
+  const profil = [];
+  for(let i = 6; i >= 0; i--){ const c = Math.cos(i / 6 * Math.PI / 2); profil.push(new THREE.Vector2(r * i / 6, h * c * c)); }
+  const m = new THREE.Mesh(new THREE.LatheGeometry(profil, 16), M(x > SINIR && Math.abs(z) < SINIR ? 0xd4ae5f : 0x5c8f43));
+  m.position.set(x, 0.01, z); scene.add(m);
+});
 [[0, 0.55, 0x6b5b45], [0.55, 0.8, 0x8a8178], [0.8, 1, 0xf1f5f9]].forEach(([a, b, renk]) => { // toprak, kaya, kar
   const yari = t => DAG.r - (DAG.r - DAG.tepe) * t;
   const m = new THREE.Mesh(new THREE.CylinderGeometry(yari(b), yari(a), DAG.h * (b - a), 32, 1, true), M(renk));
@@ -200,7 +220,7 @@ function ekAgac(x1, x2, z1, z2, adet){
   for(let i = 0; i < adet; i++){
     const x = rast(x1, x2), z = rast(z1, z2), o = rast(0.8, 1.6);
     if(Math.abs(x) < 11 || Math.abs(z) < 11) continue; // toprak yol açık kalsın
-    if(Math.hypot(x - DAG.x, z - DAG.z) < DAG.r + 4) continue;
+    if(!bosYer(x, z, 2)) continue;
     agaclar.push([x, 0, z, i, o]); engel(x, z, 0.9 * o, 0.9 * o);
   }
 }
@@ -212,7 +232,7 @@ cogalt(new THREE.ConeGeometry(2.2, 4, 8).translate(0, 7.5, 0), 0x22803d, agaclar
 const kaktus = [], kaya = [];
 for(let i = 0; i < 110; i++){
   const x = rast(SINIR + 10, DIS - 8), z = rast(-SINIR + 5, SINIR - 5), o = rast(0.7, 1.4);
-  if(Math.abs(z) < 11) continue;
+  if(Math.abs(z) < 11 || !bosYer(x, z, 2)) continue;
   if(i % 3){ kaktus.push([x, 0, z, rast(0, 6), o]); engel(x, z, 0.9 * o, 0.9 * o); }
   else { kaya.push([x, 0.5 * o, z, rast(0, 6), o]); engel(x, z, 1.8, 1.8); }
 }
@@ -220,6 +240,17 @@ cogalt(new THREE.CylinderGeometry(0.45, 0.5, 4, 6).translate(0, 2, 0), 0x2f8f4e,
 cogalt(new THREE.BoxGeometry(2.2, 0.45, 0.45).translate(0, 2.2, 0), 0x2f8f4e, kaktus);
 cogalt(new THREE.BoxGeometry(0.45, 1.3, 0.45).translate(0.95, 3, 0), 0x2f8f4e, kaktus);
 cogalt(new THREE.DodecahedronGeometry(1.2, 0), 0x8b7355, kaya);
+// çim tutamları: ormanlarda, göl çevresinde, tepelerde ve parklarda
+const otlar = [];
+for(let n = 0; otlar.length < 2600 && n < 9000; n++){
+  const x = rast(-DIS + 4, DIS - 4), z = rast(-DIS + 4, DIS - 4);
+  if(Math.abs(x) < SINIR + 2 && Math.abs(z) < SINIR + 2) continue;   // şehir
+  if(x > SINIR && Math.abs(z) < SINIR) continue;                     // çöl
+  if(Math.abs(x) < 8 || Math.abs(z) < 8 || Math.hypot(x - GOL.x, z - GOL.z) < GOL.r + 11 || Math.hypot(x - DAG.x, z - DAG.z) < DAG.r) continue;
+  otlar.push([x, yukseklik(x, z), z, rast(0, 6), rast(0.7, 1.6)]);
+}
+Object.values(cim).forEach(a => a.yer.forEach(([x, , z]) => { for(let i = 0; i < 25; i++) otlar.push([x + rast(-a.w / 2, a.w / 2), 0.05, z + rast(-a.d / 2, a.d / 2), rast(0, 6), rast(0.5, 1)]); }));
+cogalt(new THREE.ConeGeometry(0.35, 0.8, 3).translate(0, 0.4, 0), 0x79b84a, otlar);
 
 // yol çizgileri ve yaya geçitleri
 const orta = [], gecit = [];
@@ -302,10 +333,23 @@ arabaSec(secili);
 // para, sahip olunan arabalar ve galeri
 const FIYAT = {kucuk: 0, tofas: 1800, kartal: 2200, sedan: 2500, taksi: 3500, klasik: 4200, minibus: 5000, pickup: 5800, suv: 6800,
   spor: 7500, elektrikli: 8800, luks: 10000, gwagon: 12500, lambo: 16000, ferrari: 21000, bugatti: 30000};
+// her modelin kendi hızı (m/s); yükseltme hızı ve hızlanmayı artırır
+const HIZ = {kucuk: 24, tofas: 26, kartal: 27, sedan: 30, taksi: 31, klasik: 32, minibus: 28, pickup: 33, suv: 35,
+  spor: 40, elektrikli: 42, luks: 41, gwagon: 43, lambo: 48, ferrari: 51, bugatti: 56};
+const EN_SEVIYE = 5;
+const seviye = JSON.parse(localStorage.getItem('seviye') || '{}');
+const hizBul = id => HIZ[id] + (seviye[id] || 0) * 3;
+const bedel = id => Math.round((500 + FIYAT[id] * 0.08) * ((seviye[id] || 0) + 1));
+let enHiz = 24, ivme = 10;
+function ayarla(){
+  const id = ARABALAR[secili][0];
+  enHiz = hizBul(id);
+  ivme = HIZ[id] * 0.33 + (seviye[id] || 0) * 1.5;
+}
 const adEl = document.getElementById('ad'), paraEl = document.getElementById('para'), galeri = document.getElementById('galeri'), liste = document.getElementById('liste');
-let para = Number(localStorage.getItem('para')) || 0, yazilan = -1, tepede = false, eskiX = 3.5, eskiZ = 25, kalan = 0;
+let para = Number(localStorage.getItem('para')) || 0, yazilan = -1, eskiX = 3.5, eskiZ = 25, kalan = 0;
 const sahip = new Set((localStorage.getItem('sahip') || 'kucuk').split(','));
-function kaydet(){ localStorage.setItem('para', para); localStorage.setItem('sahip', [...sahip].join(',')); }
+function kaydet(){ localStorage.setItem('seviye', JSON.stringify(seviye)); localStorage.setItem('para', para); localStorage.setItem('sahip', [...sahip].join(',')); }
 function duyur(yazi){
   adEl.textContent = yazi;
   clearTimeout(adSure);
@@ -321,20 +365,35 @@ function kazan(metre){
 function galeriCiz(){
   liste.textContent = '';
   ARABALAR.forEach((a, i) => {
-    const b = document.createElement('button'), var_ = sahip.has(a[0]);
+    const id = a[0], var_ = sahip.has(id), kutucuk = document.createElement('div');
+    kutucuk.className = 'kutucuk';
+    const b = document.createElement('button');
     b.className = 'arac' + (i === secili ? ' secili' : var_ ? ' benim' : '');
-    b.textContent = a[1] + ' — ' + (i === secili ? 'Kullanılıyor' : var_ ? 'Seç' : FIYAT[a[0]] + '₺');
+    b.textContent = a[1] + ' · ' + Math.round(hizBul(id) * 3.6) + ' km/s — ' + (i === secili ? 'Kullanılıyor' : var_ ? 'Seç' : FIYAT[id] + '₺');
     b.onclick = () => {
-      if(!sahip.has(a[0])){
-        if(para < FIYAT[a[0]]) return duyur('Paran yetmiyor');
-        para -= FIYAT[a[0]]; sahip.add(a[0]); paraYaz();
+      if(!sahip.has(id)){
+        if(para < FIYAT[id]) return duyur('Paran yetmiyor');
+        para -= FIYAT[id]; sahip.add(id); paraYaz();
       }
-      arabaSec(i); kaydet(); galeri.hidden = true; duyur(a[1]);
+      arabaSec(i); ayarla(); kaydet(); galeri.hidden = true; duyur(a[1]);
     };
-    liste.appendChild(b);
+    kutucuk.appendChild(b);
+    if(var_){
+      const y = document.createElement('button'), sv = seviye[id] || 0;
+      y.className = 'arac yukselt';
+      y.textContent = sv >= EN_SEVIYE ? '⭐ Son seviye' : '⬆ Yükselt ' + sv + '/' + EN_SEVIYE + ' — ' + bedel(id) + '₺';
+      y.onclick = () => {
+        if((seviye[id] || 0) >= EN_SEVIYE) return;
+        if(para < bedel(id)) return duyur('Paran yetmiyor');
+        para -= bedel(id); seviye[id] = (seviye[id] || 0) + 1; paraYaz(); ayarla(); kaydet(); galeriCiz(); duyur('Hız arttı!');
+      };
+      kutucuk.appendChild(y);
+    }
+    liste.appendChild(kutucuk);
   });
 }
 if(!sahip.has(ARABALAR[secili][0])) arabaSec(ARABALAR.findIndex(a => a[0] === 'kucuk'));
+ayarla();
 paraYaz();
 galeri.hidden = true;
 document.getElementById('degis').onclick = () => {
@@ -391,10 +450,10 @@ function dongu(simdi){
   if(!galeri.hidden) return renderer.render(scene, camera);
   const gaz = bas.gaz || tus.w || tus.arrowup, fren = bas.fren || tus.s || tus.arrowdown;
   const don = (bas.sol || tus.a || tus.arrowleft ? 1 : 0) - (bas.sag || tus.d || tus.arrowright ? 1 : 0);
-  if(gaz) hiz += (hiz < 0 ? 30 : 14) * dt;
+  if(gaz) hiz += (hiz < 0 ? 30 : ivme) * dt;
   if(fren) hiz -= (hiz > 0 ? 30 : 8) * dt;
   if(!gaz && !fren) hiz -= Math.sign(hiz) * Math.min(Math.abs(hiz), 6 * dt);
-  hiz = Math.max(-10, Math.min(40, hiz));
+  hiz = Math.max(-10, Math.min(enHiz, hiz));
   direksiyon += (don * 0.5 - direksiyon) * Math.min(1, dt * 8);
   yon += direksiyon * Math.max(-1, Math.min(1, hiz / 8)) * 3 * dt;
   const p = araba.position;
@@ -419,8 +478,6 @@ function dongu(simdi){
   araba.rotation.set(Math.atan2(onH - arkaH, 2.8), yon, Math.atan2(sagH - solH, 2), 'YXZ');
   kazan(Math.hypot(p.x - eskiX, p.z - eskiZ)); // gidilen her metre 1₺
   eskiX = p.x; eskiZ = p.z;
-  if(p.y >= DAG.h - 0.1 && !tepede){ tepede = true; para += 2000; duyur('🏔️ Zirve! +2000₺'); }
-  else if(p.y < 1) tepede = false;
   for(const k of koniler){
     const g = k.g, dx = g.position.x - p.x, dz = g.position.z - p.z, u = dx * dx + dz * dz;
     if(u < 4.4 && Math.abs(hiz) > 1){ // koniye çarpınca uçar ve devrilir
