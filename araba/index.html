@@ -48,7 +48,7 @@ body.garajda #gorev,body.garajda #soy{display:none}
 #harita{position:fixed;left:calc(12px + env(safe-area-inset-left));top:44px;width:110px;height:110px;border-radius:14px;border:2px solid #fff9;pointer-events:none}
 body.garajda #harita{display:none}
 #inbin{right:calc(26px + env(safe-area-inset-right));bottom:102px;width:54px;height:54px;font-size:24px}
-body.yaya #ssol,body.yaya #ssag,body.yaya #kamera,body.yaya #degis,body.yaya #kadran,body.yaya #hiz,body.garajda #inbin{display:none}
+body.yaya #ssol,body.yaya #ssag,body.yaya #degis,body.yaya #kadran,body.yaya #hiz,body.garajda #inbin{display:none}
 #kay{right:calc(108px + env(safe-area-inset-right));bottom:102px;width:54px;height:54px;font-size:14px;font-weight:700}
 #islem{position:fixed;left:50%;bottom:196px;transform:translateX(-50%);width:auto;height:46px;border-radius:23px;padding:0 20px;background:#1d4ed8;font-size:17px;font-weight:700;white-space:nowrap}
 #islem[hidden]{display:none}
@@ -1118,9 +1118,9 @@ function yuru(dt, ileri, don){
   const s = ileri ? Math.sin(adim) * 0.6 : 0;
   bacaklar[0].rotation.x = s; bacaklar[1].rotation.x = -s; kollar[0].rotation.x = -s; kollar[1].rotation.x = s;
   icerde = false;
-  for(const d of pizzalar){ const ic_ = Math.abs(q.x - d.X) < 6.2 && Math.abs(q.z - d.Z) < 6.2; d.ust.visible = !ic_; icerde = icerde || ic_; }
+  for(const d of pizzalar){ const ic_ = Math.abs(q.x - d.X) < 6.2 && Math.abs(q.z - d.Z) < 6.2; d.ust.visible = !ic_ || icte; icerde = icerde || ic_; }
   const galeride = q.x > -22.4 && q.x < -10.2 && q.z > -22.4 && q.z < -9.6;
-  galeriUst.visible = !galeride;
+  galeriUst.visible = !galeride || icte;
   icerde = icerde || galeride;
 }
 
@@ -1566,7 +1566,12 @@ function dongu(simdi){
   hedef.y = Math.max(hedef.y + p.y, yukseklik(hedef.x, hedef.z) + 3);
   const yanik = sinyal && (simdi % 800) < 400;
   for(const m of sinyaller) m.visible = !!yanik && m.userData.yan === sinyal;
-  if(yaya){
+  if(yaya){ kisi.visible = !icte; }
+  if(yaya && icte){ // adamın gözünden
+    const q = kisi.position, ix = -Math.sin(yayaYon), iz = -Math.cos(yayaYon);
+    camera.position.set(q.x + ix * 0.2, q.y + 1.9, q.z + iz * 0.2);
+    camera.lookAt(q.x + ix * 6, q.y + 1.6, q.z + iz * 6);
+  } else if(yaya){
     const q = kisi.position, uzak = icerde ? 3 : 6;
     hedef.set(q.x + Math.sin(yayaYon) * uzak, q.y + (icerde ? 9 : 3.8), q.z + Math.cos(yayaYon) * uzak);
     camera.position.lerp(hedef, Math.min(1, dt * 6));
