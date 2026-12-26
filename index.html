@@ -4961,7 +4961,7 @@ function aracYapici(){
   };
   // kabin: camdan örülür, üstüne tavan ve direkler biner. o = {z:[[z,y]..], y0, y1, w0, w1, tavan:[z1,z2], direk:[[alt1,alt2,üst1,üst2,malzeme]..]}
   Y.kabin = o => {
-    Y.dam = o.z; Y.tavan = o.tavan;
+    Y.dam = o.z; Y.tavan = o.tavan; Y.kab = o;
     const gen = y => o.w0 + (o.w1 - o.w0) * (y - o.y0) / (o.y1 - o.y0);
     const kesit = kal => z => {
       const T = cizgide(o.z, z), e = Math.max(o.y0 - 0.03, T - 0.07), r = Math.min(0.12, (T - o.y0) * 0.5 + 0.02);
@@ -5383,22 +5383,149 @@ function aracModeli(type, modelId){
   });
   // sürücünün gözü (iç ekran kamerası), tavan yüksekliği ve arkası dik mi (steyşın, jip, minibüs)
   const [t1, t2] = Y.tavan, dam = Math.max(...Y.dam.map(p => p[1]));
-  bilgi.goz = {x: -0.33, y: cizgide(Y.dam, t1) - 0.13, z: t1 - 0.1};
+  // göz tavanın ön kenarının hemen gerisinde ve altında: tavan görüşe girmez, torpido ile direksiyon önünde kalır
+  const kb = Y.kab, gz = Math.max(t1 + 0.1, kb.z[0][0] + 0.55);
+  bilgi.goz = {x: -0.33, z: gz, y: Math.max(kb.y0 + 0.2, cizgide(Y.dam, t1) - 0.085 - Math.max(0.115, (gz - t1) * 0.55))};
+  bilgi.kab = kb;
   bilgi.boy = dam; bilgi.tavanSon = t2; bilgi.dikArka = bilgi.L - t2 < 1.15;
   return ARAC_CACHE[ad] = {geo, bilgi};
 }
 // kaputtan bagaja, gövdenin hatlarını izleyen çift yarış şeridi (ışınla ölçülmez; gövde profilinden alınır)
 const ARAC_GOZ = {x: 0, y: 1.25, z: 0.15};
+/* ---- İç ekran kokpiti: yalnız sürücü koltuğundan bakarken çizilir (oyunda tek kokpit, arabadan arabaya taşınır) ---- */
+// geometrinin kutunun içinde kalan kısmını keser; k: [yarı genişlik, y1, y2, z1, z2]
+function kutuKes(geo, k){
+  const ad = Object.keys(geo.attributes), at = ad.map(n => geo.attributes[n]), cik = ad.map(() => []);
+  const n = geo.attributes.position.count, duzlem = [[0, 1, k[0]], [0, -1, k[0]], [1, -1, -k[1]], [1, 1, k[2]], [2, -1, -k[3]], [2, 1, k[4]]];
+  const oku = i => at.map(a => Array.from(a.array.slice(i * a.itemSize, (i + 1) * a.itemSize)));
+  const pi = ad.indexOf('position'), uz = (v, d) => d[1] * v[pi][d[0]] - d[2];
+  const yaz = c => { for(let i = 2; i < c.length; i++) [c[0], c[i-1], c[i]].forEach(v => v.forEach((q, j) => cik[j].push(...q))); };
+  for(let t = 0; t < n; t += 3){
+    let c = [oku(t), oku(t + 1), oku(t + 2)];
+    if(duzlem.some(d => c.every(v => uz(v, d) >= 0))){ yaz(c); continue; }
+    for(const d of duzlem){
+      const dis = [], ic = [];
+      c.forEach((v, i) => {
+        const w = c[(i + 1) % c.length], a = uz(v, d), b = uz(w, d);
+        (a >= 0 ? dis : ic).push(v);
+        if((a >= 0) !== (b >= 0)){ const f = a / (a - b), m = v.map((q, j) => q.map((x, e) => x + (w[j][e] - x) * f)); dis.push(m); ic.push(m); }
+      });
+      if(dis.length > 2) yaz(dis);
+      c = ic;
+      if(c.length < 3) break;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  ad.forEach((q, j) => g.setAttribute(q, new THREE.BufferAttribute(new Float32Array(cik[j]), at[j].itemSize)));
+  return g;
+}
+function kokpitGeo(a){
+  const o = a.kab, E = a.goz, K = karma(), z0 = o.z[0][0] + 0.03, son = o.z[o.z.length - 1][0], [t1, t2] = o.tavan;
+  const gen = y => o.w0 + (o.w1 - o.w0) * (y - o.y0) / (o.y1 - o.y0), hw = o.w0 - 0.05, zr = Math.min(t2 + 0.25, son - 0.06), fl = 0.32;
+  const koyu = 0x24272d, plastik = 0x34383f, dikis = 0x4b5059, kol = a.ic || 0x4b4f57, kolA = ton(kol, 1.25);
+  // zemin, yan duvarlar, ön ve arka duvar
+  const zo = (z0 + zr) / 2, zu = zr - z0, by = o.y0 + 0.02 - fl;
+  K.kutu(0x1b1d21, hw * 2, 0.03, zu, 0, fl, zo);
+  K.kutu2(koyu, 0.04, by, zu, hw - 0.02, fl + by / 2, zo);
+  K.kutu2(plastik, 0.1, 0.03, zu, hw - 0.01, o.y0 + 0.02, zo); // pencere altı
+  K.kutu2(dikis, 0.03, 0.035, 0.34, hw - 0.055, o.y0 - 0.14, E.z + 0.1); // kapı kolçağı
+  K.kutu(koyu, hw * 2, by, 0.04, 0, fl + by / 2, zr);
+  // torpido
+  const ty = Math.max(E.y - 0.24, Math.min(E.y - 0.17, o.y0 + 0.03)), tw = gen(ty) - 0.04, on = E.z - 0.42, td = Math.max(0.1, on - z0);
+  K.kutu(koyu, tw * 2, 0.05, td, 0, ty - 0.025, on - td / 2);
+  K.kutu(plastik, tw * 2, 0.2, 0.06, 0, ty - 0.14, on - 0.02);
+  K.kutu(koyu, tw * 2, ty - 0.2 - fl, 0.05, 0, (ty - 0.2 + fl) / 2, on - 0.09);
+  K.kutu(0xb8c0ca, tw * 2 - 0.02, 0.01, 0.062, 0, ty - 0.11, on - 0.018);
+  K.kutu(0x101216, 0.34, 0.03, 0.12, E.x, ty + 0.065, on - 0.03); // gösterge siperliği
+  K.kutu(0x101216, 0.34, 0.1, 0.06, E.x, ty + 0.01, on - 0.06);
+  K.kutu(0x0b0d10, 0.3, 0.17, 0.02, 0.02, ty + 0.02, on - 0.01); // orta ekran
+  K.kutu([0.1, 0.32, 0.5], 0.27, 0.14, 0.004, 0.02, ty + 0.02, on + 0.002);
+  K.kutu([0.25, 0.7, 0.95], 0.1, 0.012, 0.004, -0.04, ty + 0.055, on + 0.004);
+  K.kutu([0.9, 0.95, 1], 0.012, 0.09, 0.004, 0.07, ty + 0.015, on + 0.004);
+  [-0.08, 0.02, 0.12, 0.45].forEach(x => K.kutu(0x0b0d10, 0.08, 0.035, 0.012, x, ty - 0.15, on + 0.012)); // havalandırma
+  K.kutu(plastik, 0.2, 0.26, Math.max(0.3, 0.75), 0, fl + 0.15, E.z + 0.0); // orta konsol
+  K.sil(0xb8c0ca, 0.008, 0.01, 0.12, 0, fl + 0.33, E.z - 0.1, 0.2); K.kure(0x101216, 0.026, 0.026, 0.026, 0, fl + 0.4, E.z - 0.11);
+  // koltuklar: önde iki koltuk, yer varsa arka sıralar
+  const sira = [E.z + 0.22];
+  while(zr - sira[sira.length - 1] > 0.95) sira.push(Math.min(zr - 0.14, sira[sira.length - 1] + 0.9));
+  sira.forEach((z, i) => {
+    const ust = Math.min(i ? E.y - 0.1 : E.y - 0.06, cizgide(o.z, z + 0.12) - 0.2), ot = Math.max(fl + 0.12, Math.min(E.y - 0.58, ust - 0.4)), w = i ? 0.56 : 0.44, x = i ? 0.3 : 0.33;
+    if(ust - ot < 0.15) return;
+    K.kutu2(kol, w, 0.14, 0.44, x, ot - 0.04, z - 0.2);
+    (i ? [-x, x] : [x]).forEach(kx => { // sürücünün kendi arkalığı çizilmez: arkaya bakınca görüşü kapatırdı
+      K.kutu(kol, w, ust - ot + 0.05, 0.13, kx, (ust + ot) / 2, z + 0.06, 0.1);
+      K.kutu(kolA, w * 0.62, (ust - ot) * 0.8, 0.02, kx, (ust + ot) / 2, z - 0.01, 0.1);
+      if(ust + 0.16 < cizgide(o.z, z + 0.12) - 0.08) K.kutu(kol, 0.24, 0.12, 0.08, kx, ust + 0.1, z + 0.09, 0.1);
+    });
+  });
+  const sz = sira[sira.length - 1] + 0.16;
+  if(zr - sz > 0.06) K.kutu(koyu, hw * 2, 0.03, zr - sz, 0, o.y0, (zr + sz) / 2); // arka raf
+  // tavan döşemesi
+  const tz = [t1 + 0.01, ...o.z.map(p => p[0]).filter(z => z > t1 + 0.02 && z < t2 - 0.02), t2 - 0.01];
+  K.izgara(tz.map(z => { const y = cizgide(o.z, z) - 0.075, g = gen(y) - 0.02; return [[-g, y, z], [g, y, z]]; }), tz.map(() => 0x8b8f96));
+  return {geo: K.bitir(), ty, on, kes: [hw, fl, o.y0 + 0.08, z0 + 0.02, zr], kesTrim: [0.6, fl, o.y0 + 0.32, z0 + 0.02, zr]};
+}
+let KOKPIT = null;
+function kokpitKur(){
+  const g = new THREE.Group(), K = karma();
+  K.ekle(0x15171b, new THREE.TorusGeometry(0.155, 0.017, 6, 12), 0, 0, 0);
+  K.kutu(0x2b2f36, 0.29, 0.035, 0.016, 0, 0, 0); K.kutu(0x2b2f36, 0.035, 0.14, 0.016, 0, -0.075, 0);
+  K.sil(0x1b1d21, 0.05, 0.05, 0.03, 0, 0, 0.006, Math.PI / 2, 0, 0, 10); K.sil(0xb8c0ca, 0.018, 0.018, 0.034, 0, 0, 0.007, Math.PI / 2, 0, 0, 8);
+  const ic = addTo(g, BIRIM.kutu, KARMA_M, 0, 0, 0), egik = new THREE.Group();
+  g.add(egik); egik.rotation.x = -0.35;
+  const tekerlek = addTo(egik, K.bitir(), KARMA_M, 0, 0, 0);
+  const kadran = addTo(g, new THREE.PlaneGeometry(0.24, 0.09), new THREE.MeshBasicMaterial({map: tex(256, 96, (c, w, h) => {
+    c.fillStyle = '#0b0d10'; c.fillRect(0, 0, w, h);
+    [[70, 220], [186, 100]].forEach(([x, son], q) => {
+      c.strokeStyle = '#e5e7eb'; c.lineWidth = 3; c.beginPath(); c.arc(x, 50, 42, Math.PI * 0.75, Math.PI * 2.25); c.stroke();
+      c.strokeStyle = '#ef4444'; c.beginPath(); if(q) c.arc(x, 50, 42, Math.PI * 0.75, Math.PI * 0.95); else c.arc(x, 50, 42, Math.PI * 1.95, Math.PI * 2.25); c.stroke();
+      c.strokeStyle = '#e5e7eb';
+      for(let i = 0; i <= 10; i++){ const t = Math.PI * (0.75 + 0.15 * i); c.beginPath(); c.moveTo(x + Math.cos(t) * 41, 50 + Math.sin(t) * 41); c.lineTo(x + Math.cos(t) * (i % 5 ? 34 : 29), 50 + Math.sin(t) * (i % 5 ? 34 : 29)); c.stroke(); }
+    });
+  })}), 0, 0, 0);
+  const ig = new THREE.PlaneGeometry(0.004, 0.034).translate(0, 0.014, 0), im = new THREE.MeshBasicMaterial({color: 0xff5a36});
+  KOKPIT = {g, ic, egik, tekerlek, kadran, hiz: addTo(kadran, ig, im, -0.0544, -0.002, 0.003), benzin: addTo(kadran, ig, im, 0.0544, -0.002, 0.003), don: 0};
+}
 function icEkranGizle(mesh, gizli){
   if(!mesh || !!mesh.userData.icGizli === gizli) return;
   mesh.userData.icGizli = gizli;
-  mesh.children.forEach(ch => { if(ch.name === 'cam' || ch.name === 'ic') ch.visible = !gizli; });
+  const a = mesh.userData.arac;
+  if(!KOKPIT) kokpitKur();
+  if(!a.kokpit.kokpitD) a.kokpit.kokpitD = kokpitGeo(a);
+  const d = a.kokpit.kokpitD, E = a.goz;
+  mesh.children.forEach(ch => {
+    if(ch.name === 'cam' || ch.name === 'ic') ch.visible = !gizli;
+    else if(ch.userData.govde){ // gövdenin kabin içine taşan yüzeyleri kesik kopyasıyla değişir
+      const k = ch.userData.govde, asil = a.geo[k];
+      if(gizli && !d[k]){ d[k] = kutuKes(asil, d.kes); if(k === 'trim') d[k] = kutuKes(d[k], d.kesTrim); }
+      ch.geometry = gizli ? d[k] : asil;
+    } else if(ch.userData.serit){ // şerit cam olmayınca havada kalmasın: yalnız kaput ve bagajdaki parçası görünür
+      const asil = ch.userData.serit, z = a.kab.z;
+      if(gizli && !ch.userData.kisa) ch.userData.kisa = kutuKes(asil, [1, 0, 3, z[0][0], z[z.length - 1][0]]);
+      ch.geometry = gizli ? ch.userData.kisa : asil;
+    }
+  });
+  if(gizli){
+    mesh.add(KOKPIT.g);
+    KOKPIT.ic.geometry = d.geo;
+    KOKPIT.egik.position.set(E.x, E.y - 0.26, E.z - 0.36);
+    KOKPIT.kadran.position.set(E.x, d.ty + 0.005, d.on - 0.025);
+  } else mesh.remove(KOKPIT.g);
+}
+function kokpitGuncelle(kmh, dt){
+  const k = KOKPIT;
+  k.don += ((C.steer || 0) * 1.5 - k.don) * Math.min(1, dt * 7);
+  k.tekerlek.rotation.z = -k.don;
+  k.hiz.rotation.z = Math.PI * (0.75 - 1.5 * Math.min(1, kmh / 240));
+  k.benzin.rotation.z = Math.PI * (0.75 - 1.5 * Math.max(0, Math.min(1, S.fuel / 100)));
 }
 function yarisSeridi(mesh, mat){
   const p = mesh.userData.arac.profil;
   const Y = aracYapici();
   [0.28, -0.28].forEach(x => { for(let i = 1; i < p.length; i++) Y.dort('s', [x - 0.1, p[i-1][1], p[i-1][0]], [x - 0.1, p[i][1], p[i][0]], [x + 0.1, p[i][1], p[i][0]], [x + 0.1, p[i-1][1], p[i-1][0]]); });
-  mesh.add(new THREE.Mesh(yumusakGeo(Y.parca.s), mat));
+  const m = new THREE.Mesh(yumusakGeo(Y.parca.s), mat);
+  m.userData.serit = m.geometry;
+  mesh.add(m);
 }
 function spoylerTak(mesh, mat){
   const a = mesh.userData.arac;
@@ -5413,6 +5540,7 @@ function gercekAraba(g, renk, type, modelId){
   Object.keys(geo).forEach(k => {
     const m = new THREE.Mesh(geo[k], mal[k] || M(+k));
     if(k === 'far' || k === 'stop' || k === 'cam' || k === 'ic') m.name = k;
+    else m.userData.govde = k;
     g.add(m);
   });
   addTo(g, GEO.plate, PLATE_M, 0, a.plakaA, a.L + 0.06);
@@ -5429,7 +5557,7 @@ function gercekAraba(g, renk, type, modelId){
     addTo(w, j.jant, RIM_M, 0, 0, 0);
     if(j.beyaz) addTo(w, j.beyaz, M(0xf8fafc), 0, 0, 0);
   }));
-  g.userData.arac = {L: a.L, W: a.W, kanat: !!a.kanat, profil: a.profil, isikY: a.plakaA + 0.02, goz: a.goz, boy: a.boy, tavanSon: a.tavanSon, dikArka: a.dikArka};
+  g.userData.arac = {L: a.L, W: a.W, kanat: !!a.kanat, profil: a.profil, isikY: a.plakaA + 0.02, goz: a.goz, boy: a.boy, tavanSon: a.tavanSon, dikArka: a.dikArka, kab: a.kab, ic: a.ic, geo, kokpit: a};
 }
 /* ================= Gerçekçi motorlar ================= */
 // Arabalarla aynı yöntem: her model kendi hatlarından örülür, malzemeye göre birleşir, önbellekte paylaşılır.
@@ -15443,6 +15571,7 @@ function frame(now){
     }
     const fuelPct = Math.round(S.fuel || 0);
     txt('speedVal', String(kmh));
+    if(KOKPIT && KOKPIT.g.parent) kokpitGuncelle(kmh, dt);
     sty('speedVal', 'color', kmh > 160 ? '#ef4444' : kmh > 100 ? '#facc15' : '#4ade80');
     txt('gearVal', 'Vites: ' + gearTxt);
     txt('fuelHudVal', '⛽ %' + fuelPct);
@@ -16607,7 +16736,7 @@ function rainSoundUpdate(){
 
 /* ================= Güncelleme kontrolü ================= */
 // Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyun kendiliğinden yenilenir.
-const APP_VERSION = '2026-12-26-105042';
+const APP_VERSION = '2026-12-26-114436';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
