@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Araba Sürüş</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#87c5eb;font-family:sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+button{position:fixed;width:76px;height:76px;border:2px solid #fff8;border-radius:50%;background:#0f172a99;color:#fff;font-size:28px;touch-action:none}
+button.bas{background:#2563ebcc}
+#sol{left:calc(16px + env(safe-area-inset-left));bottom:16px}
+#sag{left:calc(108px + env(safe-area-inset-left));bottom:16px}
+#gaz{right:calc(16px + env(safe-area-inset-right));bottom:16px}
+#fren{right:calc(108px + env(safe-area-inset-right));bottom:16px}
+#hiz{position:fixed;top:8px;left:50%;transform:translateX(-50%);color:#fff;background:#0f172a99;border-radius:12px;padding:5px 14px;font-weight:700;font-size:18px}
+#fps{position:fixed;bottom:2px;left:50%;transform:translateX(-50%);color:#fff;font-size:11px}
+</style>
+</head>
+<body>
+<div id="hiz">0 km/s</div>
+<div id="fps"></div>
+<button id="sol">◀</button><button id="sag">▶</button>
+<button id="fren">▼</button><button id="gaz">▲</button>
+<script src="../three.min.js"></script>
+<script>
+(() => {
+const DPR = Math.min(2, window.devicePixelRatio || 1);
+const renderer = new THREE.WebGLRenderer({antialias: false});
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87c5eb);
+scene.fog = new THREE.Fog(0x87c5eb, 80, 260);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 300);
+let olcek = 1;
+function boyutla(){
+  renderer.setPixelRatio(DPR * olcek);
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', boyutla);
+boyutla();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x666655, 0.9));
+const gunes = new THREE.DirectionalLight(0xffffff, 0.5);
+gunes.position.set(3, 8, 5);
+scene.add(gunes);
+
+// düz alan: karolu doku sayesinde hız hissedilir
+const SINIR = 150;
+const tuval = document.createElement('canvas');
+tuval.width = tuval.height = 64;
+const c = tuval.getContext('2d');
+c.fillStyle = '#6b7280'; c.fillRect(0, 0, 64, 64);
+c.fillStyle = '#737b89'; c.fillRect(0, 0, 32, 32); c.fillRect(32, 32, 32, 32);
+const doku = new THREE.CanvasTexture(tuval);
+doku.wrapS = doku.wrapT = THREE.RepeatWrapping;
+doku.repeat.set(SINIR / 8, SINIR / 8);
+const zemin = new THREE.Mesh(new THREE.PlaneGeometry(SINIR * 2, SINIR * 2), new THREE.MeshLambertMaterial({map: doku}));
+zemin.rotation.x = -Math.PI / 2;
+scene.add(zemin);
+
+const malzemeler = {};
+const M = r => malzemeler[r] || (malzemeler[r] = new THREE.MeshLambertMaterial({color: r}));
+const KUTU = new THREE.BoxGeometry(1, 1, 1);
+function kutu(ana, renk, w, h, d, x, y, z){
+  const m = new THREE.Mesh(KUTU, M(renk));
+  m.scale.set(w, h, d); m.position.set(x, y, z); ana.add(m);
+  return m;
+}
+// kenar duvarları
+[-1, 1].forEach(s => {
+  kutu(scene, 0xe5e7eb, SINIR * 2, 1.2, 1, 0, 0.6, s * SINIR);
+  kutu(scene, 0xe5e7eb, 1, 1.2, SINIR * 2, s * SINIR, 0.6, 0);
+});
+
+// araba (ön taraf -z)
+const araba = new THREE.Group();
+kutu(araba, 0xdc2626, 1.9, 0.55, 4, 0, 0.62, 0);
+kutu(araba, 0x93c5fd, 1.6, 0.55, 1.9, 0, 1.17, 0.3);
+kutu(araba, 0xdc2626, 1.66, 0.1, 1.5, 0, 1.49, 0.35);
+[-0.65, 0.65].forEach(x => {
+  kutu(araba, 0xfef9c3, 0.4, 0.18, 0.06, x, 0.68, -2.01);
+  kutu(araba, 0x7f1d1d, 0.4, 0.18, 0.06, x, 0.68, 2.01);
+});
+const LASTIK = new THREE.CylinderGeometry(0.42, 0.42, 0.34, 12).rotateZ(Math.PI / 2);
+const tekerler = [], onler = [];
+[[-0.95, -1.3], [0.95, -1.3], [-0.95, 1.3], [0.95, 1.3]].forEach(([x, z]) => {
+  const yuva = new THREE.Group(); yuva.position.set(x, 0.42, z); araba.add(yuva);
+  const t = new THREE.Mesh(LASTIK, M(0x111827)); yuva.add(t);
+  kutu(t, 0xd1d5db, 0.36, 0.5, 0.12, 0, 0, 0);
+  tekerler.push(t);
+  if(z < 0) onler.push(yuva);
+});
+scene.add(araba);
+
+// kontroller
+const bas = {};
+['sol', 'sag', 'gaz', 'fren'].forEach(ad => {
+  const b = document.getElementById(ad);
+  const ayarla = v => { bas[ad] = v; b.classList.toggle('bas', v); };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); ayarla(true); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(o => b.addEventListener(o, () => ayarla(false)));
+});
+addEventListener('contextmenu', e => e.preventDefault());
+const tus = {};
+addEventListener('keydown', e => { tus[e.key.toLowerCase()] = true; });
+addEventListener('keyup', e => { tus[e.key.toLowerCase()] = false; });
+addEventListener('blur', () => { for(const k in tus) tus[k] = false; });
+
+const hizEl = document.getElementById('hiz'), fpsEl = document.getElementById('fps');
+let hiz = 0, yon = 0, direksiyon = 0, son = 0, kare = 0, kareT = 0, sonKmh = 0;
+const hedef = new THREE.Vector3();
+camera.position.set(0, 4, 9);
+function dongu(simdi){
+  requestAnimationFrame(dongu);
+  const dt = Math.min(0.05, (simdi - son) / 1000 || 0);
+  son = simdi;
+  const gaz = bas.gaz || tus.w || tus.arrowup, fren = bas.fren || tus.s || tus.arrowdown;
+  const don = (bas.sol || tus.a || tus.arrowleft ? 1 : 0) - (bas.sag || tus.d || tus.arrowright ? 1 : 0);
+  if(gaz) hiz += (hiz < 0 ? 30 : 14) * dt;
+  if(fren) hiz -= (hiz > 0 ? 30 : 8) * dt;
+  if(!gaz && !fren) hiz -= Math.sign(hiz) * Math.min(Math.abs(hiz), 6 * dt);
+  hiz = Math.max(-10, Math.min(40, hiz));
+  direksiyon += (don * 0.5 - direksiyon) * Math.min(1, dt * 8);
+  yon += direksiyon * Math.max(-1, Math.min(1, hiz / 8)) * 3 * dt;
+  const p = araba.position;
+  p.x -= Math.sin(yon) * hiz * dt;
+  p.z -= Math.cos(yon) * hiz * dt;
+  const uc = SINIR - 3;
+  if(Math.abs(p.x) > uc || Math.abs(p.z) > uc){ // duvara çarpınca geri seker
+    p.x = Math.max(-uc, Math.min(uc, p.x));
+    p.z = Math.max(-uc, Math.min(uc, p.z));
+    hiz *= -0.3;
+  }
+  araba.rotation.y = yon;
+  onler.forEach(t => { t.rotation.y = direksiyon; });
+  tekerler.forEach(t => { t.rotation.x -= hiz * dt / 0.42; });
+  hedef.set(p.x + Math.sin(yon) * 9, 4, p.z + Math.cos(yon) * 9);
+  camera.position.lerp(hedef, Math.min(1, dt * 6));
+  camera.lookAt(p.x, 1.2, p.z);
+  renderer.render(scene, camera);
+
+  const kmh = Math.round(Math.abs(hiz) * 3.6);
+  if(kmh !== sonKmh){ sonKmh = kmh; hizEl.textContent = kmh + ' km/s'; }
+  // kare hızı düşerse çözünürlüğü küçült, rahatlarsa büyüt
+  kare++;
+  if(simdi - kareT > 1000){
+    const fps = Math.round(kare * 1000 / (simdi - kareT));
+    fpsEl.textContent = 'FPS ' + fps;
+    const yeni = fps < 40 ? Math.max(0.5, olcek - 0.1) : fps >= 57 ? Math.min(1, olcek + 0.1) : olcek;
+    if(yeni !== olcek){ olcek = yeni; boyutla(); }
+    kare = 0; kareT = simdi;
+  }
+}
+requestAnimationFrame(dongu);
+})();
+</script>
+</body>
+</html>
