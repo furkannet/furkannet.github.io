@@ -36,6 +36,11 @@ button.bas{background:#2563ebcc}
 body.garajda #sol,body.garajda #sag,body.garajda #gaz,body.garajda #fren,body.garajda #degis,body.garajda #hiz,body.garajda #kadran,body.garajda #ses{display:none}
 body.garajda #ad{top:96px}
 body.garajda #para{z-index:6}
+#ssol,#ssag{width:54px;height:54px;font-size:22px;bottom:102px}
+#ssol{left:calc(26px + env(safe-area-inset-left))}
+#ssag{left:calc(118px + env(safe-area-inset-left))}
+#kamera{right:calc(140px + env(safe-area-inset-right));top:10px;width:48px;height:48px;font-size:20px}
+body.garajda #ssol,body.garajda #ssag,body.garajda #kamera{display:none}
 #fps{position:fixed;top:78px;right:14px;color:#fff;font-size:11px}
 </style>
 </head>
@@ -43,6 +48,8 @@ body.garajda #para{z-index:6}
 <canvas id="kadran" width="256" height="256"></canvas>
 <div id="hiz">0 km/s</div>
 <button id="ses">🔊</button>
+<button id="kamera">🎥</button>
+<button id="ssol">⬅</button><button id="ssag">➡</button>
 <div id="fps"></div>
 <div id="ad"></div>
 <button id="degis">🚗</button>
@@ -347,11 +354,22 @@ const golge = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasi
 golge.rotation.x = -Math.PI / 2; golge.scale.set(1.45, 2.6, 1); golge.position.y = 0.04; araba.add(golge);
 // arabalar ilk seçildiğinde kurulur, sonra saklanır
 const modeller = [];
+// sahneye konacak hafif kopya (model bilgisi kopyalanmaz)
+function kopya(m){
+  const sakla = [];
+  m.traverse(o => { sakla.push([o, o.userData]); o.userData = {}; });
+  const k = m.clone();
+  sakla.forEach(([o, u]) => { o.userData = u; });
+  return k;
+}
+const modelAl = i => modeller[i] || (modeller[i] = donerArabasi(ARABALAR[i]));
+let icte = false;
+function icKapat(){ if(model) donerArabasi.ic(model, false); }
 let secili = Math.max(0, ARABALAR.findIndex(a => a[0] === (localStorage.getItem('araba') || 'bugatti')));
 let model, tekerler = [], onler = [], adSure = 0;
 function arabaSec(i){
   secili = i % ARABALAR.length;
-  if(model) araba.remove(model);
+  if(model){ icKapat(); araba.remove(model); }
   model = modeller[secili] || (modeller[secili] = donerArabasi(ARABALAR[secili]));
   araba.add(model);
   tekerler = model.children.filter(m => m.name === 'wheel');
@@ -414,7 +432,8 @@ function goster(i){
   bakilan = (i + ARABALAR.length) % ARABALAR.length;
   const a = ARABALAR[bakilan], id = a[0], var_ = sahip.has(id), sv = seviye[id] || 0;
   if(sergi) tabla.remove(sergi);
-  sergi = (modeller[bakilan] || (modeller[bakilan] = donerArabasi(a))).clone();
+  icKapat();
+  sergi = kopya(modelAl(bakilan));
   tabla.add(sergi);
   el('gad').textContent = a[1] + ' (' + (bakilan + 1) + '/' + ARABALAR.length + ')';
   el('gbilgi').textContent = 'Hız: ' + Math.round(hizBul(id) * 3.6) + ' km/s' + (var_ ? ' · Seviye ' + sv + '/' + EN_SEVIYE : ' · Fiyat: ' + FIYAT[id] + '₺');
@@ -456,10 +475,10 @@ YOLLAR.forEach((yol, i) => [0, 1].forEach(eksen => {
     const n = parkli.length, yan = (i + k) % 2 ? 1 : -1;
     const t = -225 + ((i * 3 + k * 5 + eksen * 2) % 10) * 50 + (k % 2 ? 6 : -6); // ada ortası, kavşak dışında
     if(yol === 0 && Math.abs(t) < 60) continue;                              // başlangıç yeri boş
-    const x = eksen ? t : yol + yan * 5.7, z = eksen ? yol + yan * 5.7 : t;
+    const x = eksen ? t : yol + yan * 8.2, z = eksen ? yol + yan * 8.2 : t;
     if(parkli.some(m => Math.hypot(m.position.x - x, m.position.z - z) < 6)) continue;
     const tur = (i * 5 + k * 7 + eksen * 3) % ARABALAR.length;
-    const m = (modeller[tur] || (modeller[tur] = donerArabasi(ARABALAR[tur]))).clone();
+    const m = kopya(modelAl(tur));
     m.position.set(x, 0, z);
     m.rotation.y = eksen ? (yan > 0 ? -Math.PI / 2 : Math.PI / 2) : (yan > 0 ? 0 : Math.PI);
     m.visible = false; scene.add(m); parkli.push(m);
@@ -470,6 +489,37 @@ function parkliGoster(p){
   for(const m of parkli) m.visible = Math.hypot(m.position.x - p.x, m.position.z - p.z) < 100;
 }
 parkliGoster(araba.position);
+
+// ---- sinyaller: köşelerde yanıp sönen turuncu lambalar ----
+let sinyal = 0; // -1 sol, 1 sağ
+const sinyalMal = new THREE.MeshBasicMaterial({color: 0xffa000});
+const sinyaller = [-1, 1].map(yan => [-1, 1].map(uc => {
+  const m = kutu(araba, 0, 0.22, 0.16, 0.22, yan, 0.75, uc * 2.2);
+  m.material = sinyalMal; m.visible = false; m.userData.yan = yan; m.userData.uc = uc;
+  return m;
+})).flat();
+function sinyalYerlestir(){
+  const a = model.userData.arac;
+  for(const m of sinyaller) m.position.set(m.userData.yan * (a.W - 0.08), a.isikY || 0.75, m.userData.uc * a.L);
+}
+const sinyalDugme = [document.getElementById('ssol'), document.getElementById('ssag')];
+function sinyalVer(y){
+  sinyal = sinyal === y ? 0 : y;
+  sinyalDugme.forEach((b, i) => b.classList.toggle('bas', sinyal === (i ? 1 : -1)));
+  sinyalYerlestir();
+}
+sinyalDugme[0].onclick = () => sinyalVer(-1);
+sinyalDugme[1].onclick = () => sinyalVer(1);
+addEventListener('keydown', e => { if(e.key === 'q') sinyalVer(-1); if(e.key === 'e') sinyalVer(1); if(e.key === 'c') kameraDegis(); });
+// ---- kamera: arkadan ya da sürücü koltuğundan ----
+const goz = new THREE.Vector3(), egim = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.07, 0, 0));
+function kameraDegis(){
+  icte = !icte;
+  camera.near = icte ? 0.15 : 1;
+  camera.updateProjectionMatrix();
+  if(!icte) icKapat();
+}
+document.getElementById('kamera').onclick = kameraDegis;
 
 // kontroller
 const bas = {};
@@ -563,33 +613,11 @@ function izBirak(p, aci){
 }
 
 // ---- trafik: şehir yollarında sağ şeritte giden arabalar (hepsi 3 çizim) ----
-function kalip(noktalar, en){
-  const sekil = new THREE.Shape();
-  noktalar.forEach(([z, y], i) => i ? sekil.lineTo(-z, y) : sekil.moveTo(-z, y));
-  return new THREE.ExtrudeGeometry(sekil, {depth: en, bevelEnabled: false}).translate(0, 0, -en / 2).rotateY(Math.PI / 2);
-}
-function birlestir(geolar){
-  const poz = [], nor = [];
-  geolar.forEach(g => { const d = g.index ? g.toNonIndexed() : g; poz.push(...d.attributes.position.array); nor.push(...d.attributes.normal.array); });
-  const b = new THREE.BufferGeometry();
-  b.setAttribute('position', new THREE.Float32BufferAttribute(poz, 3));
-  b.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  return b;
-}
 const trafik = [];
 YOLLAR.forEach((yol, i) => [0, 1].forEach(eksen => {
   const yonu = (i + eksen) % 2 ? 1 : -1;
   for(let k = 0; k < 2; k++) trafik.push({eksen, yol, yonu, t: (i * 97 + eksen * 211 + k * 300) % 596 - 298, v: 8 + (i * 5 + k * 3 + eksen) % 7, x: 0, z: 0});
 }));
-const tGovde = new THREE.InstancedMesh(kalip([[-2.1, 0.45], [-2.05, 0.95], [-1, 1.1], [1.9, 1.15], [2.1, 0.95], [2.1, 0.45]], 1.85), new THREE.MeshLambertMaterial(), trafik.length);
-const tCam = new THREE.InstancedMesh(kalip([[-1, 1.1], [-0.35, 1.7], [0.95, 1.7], [1.55, 1.14]], 1.65), M(0x1e3a5f), trafik.length);
-const teker = [];
-[-1.35, 1.35].forEach(z => [-0.85, 0.85].forEach(x => teker.push(new THREE.CylinderGeometry(0.42, 0.42, 0.32, 10).rotateZ(Math.PI / 2).translate(x, 0.42, z))));
-const tTeker = new THREE.InstancedMesh(birlestir(teker), M(0x111827), trafik.length);
-const boya = new THREE.Color();
-trafik.forEach((a, i) => tGovde.setColorAt(i, boya.setHex([0xdc2626, 0xf8fafc, 0x2563eb, 0xfacc15, 0x16a34a, 0x9ca3af, 0x111827][i % 7])));
-[tGovde, tCam, tTeker].forEach(m => { m.frustumCulled = false; scene.add(m); });
-const tn = new THREE.Object3D();
 function trafikGuncelle(dt, p){
   trafik.forEach((a, i) => {
     const onde = a.eksen ? (p.x - a.x) * a.yonu : (p.z - a.z) * a.yonu, yanda = Math.abs(a.eksen ? p.z - a.z : p.x - a.x);
@@ -598,10 +626,15 @@ function trafikGuncelle(dt, p){
     // sağ şerit: eksen 0 kuzey-güney, 1 doğu-batı
     a.x = a.eksen ? a.t : a.yol - a.yonu * 3.5;
     a.z = a.eksen ? a.yol + a.yonu * 3.5 : a.t;
-    tn.position.set(a.x, 0, a.z);
-    tn.rotation.y = a.eksen ? -a.yonu * Math.PI / 2 : (a.yonu > 0 ? Math.PI : 0);
-    tn.updateMatrix();
-    tGovde.setMatrixAt(i, tn.matrix); tCam.setMatrixAt(i, tn.matrix); tTeker.setMatrixAt(i, tn.matrix);
+    const m = a.model;
+    if(m){
+      m.visible = Math.hypot(a.x - p.x, a.z - p.z) < 110;
+      if(m.visible){
+        m.position.set(a.x, 0, a.z);
+        m.rotation.y = a.eksen ? -a.yonu * Math.PI / 2 : (a.yonu > 0 ? Math.PI : 0);
+        for(const w of a.tekerler) w.rotation.x -= a.v * dt / 0.4;
+      }
+    }
     const dx = p.x - a.x, dz = p.z - a.z, u = Math.hypot(dx, dz);
     if(u < 3){ // çarpışma
       const n = u || 1;
@@ -609,8 +642,12 @@ function trafikGuncelle(dt, p){
       hiz *= -0.3;
     }
   });
-  tGovde.instanceMatrix.needsUpdate = tCam.instanceMatrix.needsUpdate = tTeker.instanceMatrix.needsUpdate = true;
 }
+trafik.forEach((a, i) => {
+  a.model = kopya(modelAl((i * 3 + 1) % ARABALAR.length));
+  a.tekerler = a.model.children.filter(m => m.name === 'wheel');
+  a.model.visible = false; scene.add(a.model);
+});
 let gidis = 0, izSayac = 0;
 const hedef = new THREE.Vector3();
 // arabanın ön ve arka ucu binaya girerse dışarı itilir
@@ -700,8 +737,19 @@ function dongu(simdi){
   while(uzak < 9 && !icindeMi(p.x + Math.sin(yon) * (uzak + 0.5), p.z + Math.cos(yon) * (uzak + 0.5))) uzak += 0.5;
   hedef.set(p.x + Math.sin(yon) * uzak, 4 + (9 - uzak) * 0.45, p.z + Math.cos(yon) * uzak);
   hedef.y = Math.max(hedef.y + p.y, yukseklik(hedef.x, hedef.z) + 3);
-  camera.position.lerp(hedef, Math.min(1, dt * 6));
-  camera.lookAt(p.x, p.y + 1.2, p.z);
+  const yanik = sinyal && (simdi % 800) < 400;
+  for(const m of sinyaller) m.visible = !!yanik && m.userData.yan === sinyal;
+  if(icte){
+    donerArabasi.ic(model, true);
+    donerArabasi.guncelle(-don, Math.abs(hiz) * 3.6, dt);
+    const g = model.userData.arac.goz;
+    araba.updateMatrixWorld();
+    camera.position.copy(araba.localToWorld(goz.set(g.x, g.y, g.z)));
+    camera.quaternion.copy(araba.quaternion).multiply(egim);
+  } else {
+    camera.position.lerp(hedef, Math.min(1, dt * 6));
+    camera.lookAt(p.x, p.y + 1.2, p.z);
+  }
   renderer.render(scene, camera);
 
   const kmh = Math.round(Math.abs(hiz) * 3.6);

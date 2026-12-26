@@ -678,10 +678,208 @@ function gercekAraba(g, renk, type, modelId){
   }));
   g.userData.arac = {L: a.L, W: a.W, kanat: !!a.kanat, profil: a.profil, isikY: a.plakaA + 0.02, goz: a.goz, boy: a.boy, tavanSon: a.tavanSon, dikArka: a.dikArka, kab: a.kab, ic: a.ic, geo, kokpit: a};
 }
-return ([id, , tip, renk]) => {
+// ---- iç ekran kokpiti (döner oyunundan) ----
+const C = {steer: 0}, S = {fuel: 100};
+const KARMA_M = new THREE.MeshLambertMaterial({vertexColors: true, side: THREE.DoubleSide});
+const RENK_O = new THREE.Color();
+const ton = (c, f) => { const r = RENK_O.copy(M(c).color); return [Math.min(1, r.r * f), Math.min(1, r.g * f), Math.min(1, r.b * f)]; };
+const BIRIM = {kutu: B(1, 1, 1)}; // ölçeklenerek tekrar kullanılan birim şekiller
+function karma(){
+  const poz = [], nor = [], ren = [], o = new THREE.Object3D(), nm = new THREE.Matrix3(), K = {};
+  const rgb = c => Array.isArray(c) ? c : ton(c, 1);
+  const nokta = (p, n, c) => { poz.push(p[0], p[1], p[2]); nor.push(n[0], n[1], n[2]); ren.push(c[0], c[1], c[2]); };
+  K.ekle = (renk, geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+    o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.set(sx, sy, sz); o.updateMatrix();
+    const p = geo.attributes.position.array, n = geo.attributes.normal.array, ix = geo.index && geo.index.array, c = rgb(renk), e = o.matrix.elements, q = nm.getNormalMatrix(o.matrix).elements;
+    for(let t = 0, son = ix ? ix.length : p.length / 3; t < son; t++){
+      const i = (ix ? ix[t] : t) * 3, x = p[i], y = p[i+1], z = p[i+2], a = n[i], b = n[i+1], d = n[i+2];
+      poz.push(e[0]*x + e[4]*y + e[8]*z + e[12], e[1]*x + e[5]*y + e[9]*z + e[13], e[2]*x + e[6]*y + e[10]*z + e[14]);
+      const X = q[0]*a + q[3]*b + q[6]*d, Y = q[1]*a + q[4]*b + q[7]*d, Z = q[2]*a + q[5]*b + q[8]*d, u = Math.sqrt(X*X + Y*Y + Z*Z) || 1;
+      nor.push(X / u, Y / u, Z / u); ren.push(c[0], c[1], c[2]);
+    }
+    return K;
+  };
+  K.kutu = (renk, w, h, d, x, y, z, rx, ry, rz) => K.ekle(renk, BIRIM.kutu, x, y, z, rx, ry, rz, w, h, d);
+  K.kutu2 = (renk, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => { K.kutu(renk, w, h, d, x, y, z, rx, ry, rz); K.kutu(renk, w, h, d, -x, y, z, rx, -ry, -rz); };
+  K.kure = (renk, rx, ry, rz, x, y, z, s1 = 8, s2 = 6) => K.ekle(renk, BIRIM['k' + s1 + s2] || (BIRIM['k' + s1 + s2] = new THREE.SphereGeometry(1, s1, s2)), x, y, z, 0, 0, 0, rx, ry, rz);
+  K.sil = (renk, r1, r2, h, x, y, z, rx, ry, rz, seg = 8) => K.ekle(renk, new THREE.CylinderGeometry(r1, r2, h, seg), x, y, z, rx, ry, rz);
+  // a noktasından b noktasına uzuv / boru
+  K.uzuv = (renk, a, b, r1, r2, seg = 8, top = true) => {
+    const A = new THREE.Vector3(...a), Bv = new THREE.Vector3(...b), d = new THREE.Vector3().subVectors(Bv, A), L = d.length();
+    const g = new THREE.CylinderGeometry(r2, r1, L, seg, 1, false);
+    g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())));
+    K.ekle(renk, g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+    if(top) K.kure(renk, r2, r2, r2, b[0], b[1], b[2], seg, 4);
+  };
+  // üst üste halkalardan örülen gövde; halka: [y, rx, rz, cz, renk (üstteki banda), cx], alttan üste
+  K.halkalar = (h, seg = 10, us = 2.3, kapak = true) => {
+    const e = 2 / us, G = h.map(r => { const s = []; for(let i = 0; i < seg; i++){ const t = i / seg * TAU, c = Math.cos(t), n = Math.sin(t); s.push([(r[5] || 0) + r[1] * Math.sign(c) * Math.pow(Math.abs(c), e), r[0], (r[3] || 0) + r[2] * Math.sign(n) * Math.pow(Math.abs(n), e)]); } return s; });
+    K.izgara(G, h.map(r => r[4]), true);
+    if(kapak) [[0, -1], [h.length - 1, 1]].forEach(([j, y]) => { let c = h[0][4]; for(let q = 0; q <= j; q++) if(h[q][4] !== undefined) c = h[q][4]; c = rgb(c); const m = [h[j][5] || 0, h[j][0], h[j][3] || 0]; for(let i = 0; i < seg; i++){ nokta(m, [0, y, 0], c); nokta(G[j][i], [0, y, 0], c); nokta(G[j][(i + 1) % seg], [0, y, 0], c); } });
+  };
+  K.izgara = (G, renkler, kapali) => {
+    const J = G.length, I = G[0].length, N = G.map(r => r.map(() => [0, 0, 0])), son = kapali ? I : I - 1;
+    for(let j = 0; j + 1 < J; j++) for(let i = 0; i < son; i++){
+      const k = (i + 1) % I, a = G[j][i], b = G[j+1][i], c = G[j][k], d = G[j+1][k];
+      const u = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], v = [c[0] - b[0], c[1] - b[1], c[2] - b[2]];
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      [N[j][i], N[j+1][i], N[j][k], N[j+1][k]].forEach(q => { q[0] += n[0]; q[1] += n[1]; q[2] += n[2]; });
+    }
+    N.forEach(r => r.forEach(q => { const l = Math.hypot(q[0], q[1], q[2]) || 1; q[0] /= l; q[1] /= l; q[2] /= l; }));
+    let c = [1, 1, 1];
+    for(let j = 0; j + 1 < J; j++){
+      if(renkler[j] !== undefined) c = rgb(renkler[j]);
+      for(let i = 0; i < son; i++){
+        const k = (i + 1) % I;
+        nokta(G[j][i], N[j][i], c); nokta(G[j+1][i], N[j+1][i], c); nokta(G[j][k], N[j][k], c);
+        nokta(G[j][k], N[j][k], c); nokta(G[j+1][i], N[j+1][i], c); nokta(G[j+1][k], N[j+1][k], c);
+      }
+    }
+  };
+  K.bitir = () => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(poz), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(ren), 3));
+    return g;
+  };
+  return K;
+}
+const ARAC_GOZ = {x: 0, y: 1.25, z: 0.15};
+/* ---- İç ekran kokpiti: yalnız sürücü koltuğundan bakarken çizilir (oyunda tek kokpit, arabadan arabaya taşınır) ---- */
+// geometrinin kutunun içinde kalan kısmını keser; k: [yarı genişlik, y1, y2, z1, z2]
+function kutuKes(geo, k){
+  const ad = Object.keys(geo.attributes), at = ad.map(n => geo.attributes[n]), cik = ad.map(() => []);
+  const n = geo.attributes.position.count, duzlem = [[0, 1, k[0]], [0, -1, k[0]], [1, -1, -k[1]], [1, 1, k[2]], [2, -1, -k[3]], [2, 1, k[4]]];
+  const oku = i => at.map(a => Array.from(a.array.slice(i * a.itemSize, (i + 1) * a.itemSize)));
+  const pi = ad.indexOf('position'), uz = (v, d) => d[1] * v[pi][d[0]] - d[2];
+  const yaz = c => { for(let i = 2; i < c.length; i++) [c[0], c[i-1], c[i]].forEach(v => v.forEach((q, j) => cik[j].push(...q))); };
+  for(let t = 0; t < n; t += 3){
+    let c = [oku(t), oku(t + 1), oku(t + 2)];
+    if(duzlem.some(d => c.every(v => uz(v, d) >= 0))){ yaz(c); continue; }
+    for(const d of duzlem){
+      const dis = [], ic = [];
+      c.forEach((v, i) => {
+        const w = c[(i + 1) % c.length], a = uz(v, d), b = uz(w, d);
+        (a >= 0 ? dis : ic).push(v);
+        if((a >= 0) !== (b >= 0)){ const f = a / (a - b), m = v.map((q, j) => q.map((x, e) => x + (w[j][e] - x) * f)); dis.push(m); ic.push(m); }
+      });
+      if(dis.length > 2) yaz(dis);
+      c = ic;
+      if(c.length < 3) break;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  ad.forEach((q, j) => g.setAttribute(q, new THREE.BufferAttribute(new Float32Array(cik[j]), at[j].itemSize)));
+  return g;
+}
+function kokpitGeo(a){
+  const o = a.kab, E = a.goz, K = karma(), z0 = o.z[0][0] + 0.03, son = o.z[o.z.length - 1][0], [t1, t2] = o.tavan;
+  const gen = y => o.w0 + (o.w1 - o.w0) * (y - o.y0) / (o.y1 - o.y0), hw = o.w0 - 0.05, zr = Math.min(t2 + 0.25, son - 0.06), fl = 0.32;
+  const koyu = 0x24272d, plastik = 0x34383f, dikis = 0x4b5059, kol = a.ic || 0x4b4f57, kolA = ton(kol, 1.25);
+  // zemin, yan duvarlar, ön ve arka duvar
+  const zo = (z0 + zr) / 2, zu = zr - z0, by = o.y0 + 0.02 - fl;
+  K.kutu(0x1b1d21, hw * 2, 0.03, zu, 0, fl, zo);
+  K.kutu2(koyu, 0.04, by, zu, hw - 0.02, fl + by / 2, zo);
+  K.kutu2(plastik, 0.1, 0.03, zu, hw - 0.01, o.y0 + 0.02, zo); // pencere altı
+  K.kutu2(dikis, 0.03, 0.035, 0.34, hw - 0.055, o.y0 - 0.14, E.z + 0.1); // kapı kolçağı
+  K.kutu(koyu, hw * 2, by, 0.04, 0, fl + by / 2, zr);
+  // torpido
+  const ty = Math.max(E.y - 0.24, Math.min(E.y - 0.17, o.y0 + 0.03)), tw = gen(ty) - 0.04, on = E.z - 0.42, td = Math.max(0.1, on - z0);
+  K.kutu(koyu, tw * 2, 0.05, td, 0, ty - 0.025, on - td / 2);
+  K.kutu(plastik, tw * 2, 0.2, 0.06, 0, ty - 0.14, on - 0.02);
+  K.kutu(koyu, tw * 2, ty - 0.2 - fl, 0.05, 0, (ty - 0.2 + fl) / 2, on - 0.09);
+  K.kutu(0xb8c0ca, tw * 2 - 0.02, 0.01, 0.062, 0, ty - 0.11, on - 0.018);
+  K.kutu(0x101216, 0.34, 0.03, 0.12, E.x, ty + 0.065, on - 0.03); // gösterge siperliği
+  K.kutu(0x101216, 0.34, 0.1, 0.06, E.x, ty + 0.01, on - 0.06);
+  K.kutu(0x0b0d10, 0.3, 0.17, 0.02, 0.02, ty + 0.02, on - 0.01); // orta ekran
+  K.kutu([0.1, 0.32, 0.5], 0.27, 0.14, 0.004, 0.02, ty + 0.02, on + 0.002);
+  K.kutu([0.25, 0.7, 0.95], 0.1, 0.012, 0.004, -0.04, ty + 0.055, on + 0.004);
+  K.kutu([0.9, 0.95, 1], 0.012, 0.09, 0.004, 0.07, ty + 0.015, on + 0.004);
+  [-0.08, 0.02, 0.12, 0.45].forEach(x => K.kutu(0x0b0d10, 0.08, 0.035, 0.012, x, ty - 0.15, on + 0.012)); // havalandırma
+  K.kutu(plastik, 0.2, 0.26, Math.max(0.3, 0.75), 0, fl + 0.15, E.z + 0.0); // orta konsol
+  K.sil(0xb8c0ca, 0.008, 0.01, 0.12, 0, fl + 0.33, E.z - 0.1, 0.2); K.kure(0x101216, 0.026, 0.026, 0.026, 0, fl + 0.4, E.z - 0.11);
+  // koltuklar: önde iki koltuk, yer varsa arka sıralar
+  const sira = [E.z + 0.22];
+  while(zr - sira[sira.length - 1] > 0.95) sira.push(Math.min(zr - 0.14, sira[sira.length - 1] + 0.9));
+  sira.forEach((z, i) => {
+    const ust = Math.min(i ? E.y - 0.1 : E.y - 0.06, cizgide(o.z, z + 0.12) - 0.2), ot = Math.max(fl + 0.12, Math.min(E.y - 0.58, ust - 0.4)), w = i ? 0.56 : 0.44, x = i ? 0.3 : 0.33;
+    if(ust - ot < 0.15) return;
+    K.kutu2(kol, w, 0.14, 0.44, x, ot - 0.04, z - 0.2);
+    (i ? [-x, x] : [x]).forEach(kx => { // sürücünün kendi arkalığı çizilmez: arkaya bakınca görüşü kapatırdı
+      K.kutu(kol, w, ust - ot + 0.05, 0.13, kx, (ust + ot) / 2, z + 0.06, 0.1);
+      K.kutu(kolA, w * 0.62, (ust - ot) * 0.8, 0.02, kx, (ust + ot) / 2, z - 0.01, 0.1);
+      if(ust + 0.16 < cizgide(o.z, z + 0.12) - 0.08) K.kutu(kol, 0.24, 0.12, 0.08, kx, ust + 0.1, z + 0.09, 0.1);
+    });
+  });
+  const sz = sira[sira.length - 1] + 0.16;
+  if(zr - sz > 0.06) K.kutu(koyu, hw * 2, 0.03, zr - sz, 0, o.y0, (zr + sz) / 2); // arka raf
+  // tavan döşemesi
+  const tz = [t1 + 0.01, ...o.z.map(p => p[0]).filter(z => z > t1 + 0.02 && z < t2 - 0.02), t2 - 0.01];
+  K.izgara(tz.map(z => { const y = cizgide(o.z, z) - 0.075, g = gen(y) - 0.02; return [[-g, y, z], [g, y, z]]; }), tz.map(() => 0x8b8f96));
+  return {geo: K.bitir(), ty, on, kes: [hw, fl, o.y0 + 0.08, z0 + 0.02, zr], kesTrim: [0.6, fl, o.y0 + 0.32, z0 + 0.02, zr]};
+}
+let KOKPIT = null;
+function kokpitKur(){
+  const g = new THREE.Group(), K = karma();
+  K.ekle(0x15171b, new THREE.TorusGeometry(0.155, 0.017, 6, 12), 0, 0, 0);
+  K.kutu(0x2b2f36, 0.29, 0.035, 0.016, 0, 0, 0); K.kutu(0x2b2f36, 0.035, 0.14, 0.016, 0, -0.075, 0);
+  K.sil(0x1b1d21, 0.05, 0.05, 0.03, 0, 0, 0.006, Math.PI / 2, 0, 0, 10); K.sil(0xb8c0ca, 0.018, 0.018, 0.034, 0, 0, 0.007, Math.PI / 2, 0, 0, 8);
+  const ic = addTo(g, BIRIM.kutu, KARMA_M, 0, 0, 0), egik = new THREE.Group();
+  g.add(egik); egik.rotation.x = -0.35;
+  const tekerlek = addTo(egik, K.bitir(), KARMA_M, 0, 0, 0);
+  const kadran = addTo(g, new THREE.PlaneGeometry(0.24, 0.09), new THREE.MeshBasicMaterial({map: tex(256, 96, (c, w, h) => {
+    c.fillStyle = '#0b0d10'; c.fillRect(0, 0, w, h);
+    [[70, 220], [186, 100]].forEach(([x, son], q) => {
+      c.strokeStyle = '#e5e7eb'; c.lineWidth = 3; c.beginPath(); c.arc(x, 50, 42, Math.PI * 0.75, Math.PI * 2.25); c.stroke();
+      c.strokeStyle = '#ef4444'; c.beginPath(); if(q) c.arc(x, 50, 42, Math.PI * 0.75, Math.PI * 0.95); else c.arc(x, 50, 42, Math.PI * 1.95, Math.PI * 2.25); c.stroke();
+      c.strokeStyle = '#e5e7eb';
+      for(let i = 0; i <= 10; i++){ const t = Math.PI * (0.75 + 0.15 * i); c.beginPath(); c.moveTo(x + Math.cos(t) * 41, 50 + Math.sin(t) * 41); c.lineTo(x + Math.cos(t) * (i % 5 ? 34 : 29), 50 + Math.sin(t) * (i % 5 ? 34 : 29)); c.stroke(); }
+    });
+  })}), 0, 0, 0);
+  const ig = new THREE.PlaneGeometry(0.004, 0.034).translate(0, 0.014, 0), im = new THREE.MeshBasicMaterial({color: 0xff5a36});
+  KOKPIT = {g, ic, egik, tekerlek, kadran, hiz: addTo(kadran, ig, im, -0.0544, -0.002, 0.003), benzin: addTo(kadran, ig, im, 0.0544, -0.002, 0.003), don: 0};
+}
+function icEkranGizle(mesh, gizli){
+  if(!mesh || !!mesh.userData.icGizli === gizli) return;
+  mesh.userData.icGizli = gizli;
+  const a = mesh.userData.arac;
+  if(!KOKPIT) kokpitKur();
+  if(!a.kokpit.kokpitD) a.kokpit.kokpitD = kokpitGeo(a);
+  const d = a.kokpit.kokpitD, E = a.goz;
+  mesh.children.forEach(ch => {
+    if(ch.name === 'cam' || ch.name === 'ic') ch.visible = !gizli;
+    else if(ch.userData.govde){ // gövdenin kabin içine taşan yüzeyleri kesik kopyasıyla değişir
+      const k = ch.userData.govde, asil = a.geo[k];
+      if(gizli && !d[k]){ d[k] = kutuKes(asil, d.kes); if(k === 'trim') d[k] = kutuKes(d[k], d.kesTrim); }
+      ch.geometry = gizli ? d[k] : asil;
+    } else if(ch.userData.serit){ // şerit cam olmayınca havada kalmasın: yalnız kaput ve bagajdaki parçası görünür
+      const asil = ch.userData.serit, z = a.kab.z;
+      if(gizli && !ch.userData.kisa) ch.userData.kisa = kutuKes(asil, [1, 0, 3, z[0][0], z[z.length - 1][0]]);
+      ch.geometry = gizli ? ch.userData.kisa : asil;
+    }
+  });
+  if(gizli){
+    mesh.add(KOKPIT.g);
+    KOKPIT.ic.geometry = d.geo;
+    KOKPIT.egik.position.set(E.x, E.y - 0.26, E.z - 0.36);
+    KOKPIT.kadran.position.set(E.x, d.ty + 0.005, d.on - 0.025);
+  } else mesh.remove(KOKPIT.g);
+}
+function kokpitGuncelle(kmh, dt){
+  const k = KOKPIT;
+  k.don += ((C.steer || 0) * 1.5 - k.don) * Math.min(1, dt * 7);
+  k.tekerlek.rotation.z = -k.don;
+  k.hiz.rotation.z = Math.PI * (0.75 - 1.5 * Math.min(1, kmh / 240));
+  k.benzin.rotation.z = Math.PI * (0.75 - 1.5 * Math.max(0, Math.min(1, S.fuel / 100)));
+}
+const yap = ([id, , tip, renk]) => {
   const g = new THREE.Group();
   gercekAraba(g, id === 'bugatti' ? '#4a86d8' : renk, tip, id);
   if(id === 'bugatti'){ yarisSeridi(g, M(0x111111)); spoylerTak(g, M(0x111111)); }
   return g;
 };
+yap.ic = icEkranGizle;
+yap.guncelle = (steer, kmh, dt) => { if(KOKPIT && KOKPIT.g.parent){ C.steer = steer; kokpitGuncelle(kmh, dt); } };
+return yap;
 })();
