@@ -17,16 +17,23 @@ button.bas{background:#2563ebcc}
 #degis{right:calc(12px + env(safe-area-inset-right));top:10px;width:64px;height:64px}
 #ad{position:fixed;top:48px;left:50%;transform:translateX(-50%);color:#fff;font-weight:700;font-size:16px;text-shadow:0 1px 3px #000;white-space:nowrap}
 #para{position:fixed;left:calc(12px + env(safe-area-inset-left));top:8px;color:#fde047;background:#0f172a99;border-radius:12px;padding:5px 12px;font-weight:700;font-size:18px}
-#galeri{position:fixed;inset:0;background:#0f172af2;overflow-y:auto;touch-action:pan-y;padding:10px;z-index:5}
+#galeri{position:fixed;inset:0;z-index:5}
 #galeri[hidden]{display:none}
-#liste{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-button.arac,#kapat{position:static;width:auto;height:auto;min-height:48px;border-radius:12px;font-size:14px;padding:8px;touch-action:pan-y}
-.kutucuk{display:flex;flex-direction:column;gap:4px}
-button.arac.yukselt{background:#a16207;min-height:40px}
-button.arac.benim{background:#166534}
-button.arac.secili{background:#2563eb}
-#kapat{width:100%;margin-bottom:8px;background:#b91c1c}
+#galeri button{width:auto;height:auto;min-height:48px;border-radius:12px;font-size:16px;font-weight:700;padding:8px 16px}
+#galeri button[hidden]{display:none}
+#gust{position:absolute;top:44px;left:0;right:0;text-align:center;color:#fff;text-shadow:0 1px 3px #000;font-weight:700}
+#gad{font-size:19px}
+#kapat{right:calc(12px + env(safe-area-inset-right));top:8px;background:#b91c1c}
+#onceki{left:calc(12px + env(safe-area-inset-left));top:45%}
+#sonraki{right:calc(12px + env(safe-area-inset-right));top:45%}
+#galta{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:10px}
+#galta button{position:static}
+#al{background:#16a34a}
+#yukselt{background:#a16207}
 #ad{z-index:6}
+body.garajda #sol,body.garajda #sag,body.garajda #gaz,body.garajda #fren,body.garajda #degis,body.garajda #hiz{display:none}
+body.garajda #ad{top:96px}
+body.garajda #para{z-index:6}
 #fps{position:fixed;bottom:2px;left:50%;transform:translateX(-50%);color:#fff;font-size:11px}
 </style>
 </head>
@@ -36,7 +43,12 @@ button.arac.secili{background:#2563eb}
 <div id="ad"></div>
 <button id="degis">🚗</button>
 <div id="para"></div>
-<div id="galeri"><button id="kapat">✖ Kapat</button><div id="liste"></div></div>
+<div id="galeri">
+<div id="gust"><div id="gad"></div><div id="gbilgi"></div></div>
+<button id="kapat">✖ Kapat</button>
+<button id="onceki">◀</button><button id="sonraki">▶</button>
+<div id="galta"><button id="al"></button><button id="yukselt"></button></div>
+</div>
 <button id="sol">◀</button><button id="sag">▶</button>
 <button id="fren">▼</button><button id="gaz">▲</button>
 <script src="../three.min.js"></script>
@@ -55,12 +67,13 @@ gc.fillStyle = gr; gc.fillRect(0, 0, 2, 128);
 scene.background = new THREE.CanvasTexture(gok);
 scene.fog = new THREE.Fog(0xcfe8f7, 110, 340);
 const camera = new THREE.PerspectiveCamera(60, 1, 1, 420);
-let olcek = 1;
+let olcek = 1, garajKamera = null;
 function boyutla(){
   renderer.setPixelRatio(DPR * olcek);
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  if(garajKamera){ garajKamera.aspect = camera.aspect; garajKamera.updateProjectionMatrix(); }
 }
 addEventListener('resize', boyutla);
 boyutla();
@@ -346,7 +359,7 @@ function ayarla(){
   enHiz = hizBul(id);
   ivme = HIZ[id] * 0.33 + (seviye[id] || 0) * 1.5;
 }
-const adEl = document.getElementById('ad'), paraEl = document.getElementById('para'), galeri = document.getElementById('galeri'), liste = document.getElementById('liste');
+const adEl = document.getElementById('ad'), paraEl = document.getElementById('para'), galeri = document.getElementById('galeri');
 let para = Number(localStorage.getItem('para')) || 0, yazilan = -1, eskiX = 3.5, eskiZ = 25, kalan = 0;
 const sahip = new Set((localStorage.getItem('sahip') || 'kucuk').split(','));
 function kaydet(){ localStorage.setItem('seviye', JSON.stringify(seviye)); localStorage.setItem('para', para); localStorage.setItem('sahip', [...sahip].join(',')); }
@@ -362,45 +375,61 @@ function kazan(metre){
   kalan -= tam; para += tam;
   paraYaz();
 }
-function galeriCiz(){
-  liste.textContent = '';
-  ARABALAR.forEach((a, i) => {
-    const id = a[0], var_ = sahip.has(id), kutucuk = document.createElement('div');
-    kutucuk.className = 'kutucuk';
-    const b = document.createElement('button');
-    b.className = 'arac' + (i === secili ? ' secili' : var_ ? ' benim' : '');
-    b.textContent = a[1] + ' · ' + Math.round(hizBul(id) * 3.6) + ' km/s — ' + (i === secili ? 'Kullanılıyor' : var_ ? 'Seç' : FIYAT[id] + '₺');
-    b.onclick = () => {
-      if(!sahip.has(id)){
-        if(para < FIYAT[id]) return duyur('Paran yetmiyor');
-        para -= FIYAT[id]; sahip.add(id); paraYaz();
-      }
-      arabaSec(i); ayarla(); kaydet(); galeri.hidden = true; duyur(a[1]);
-    };
-    kutucuk.appendChild(b);
-    if(var_){
-      const y = document.createElement('button'), sv = seviye[id] || 0;
-      y.className = 'arac yukselt';
-      y.textContent = sv >= EN_SEVIYE ? '⭐ Son seviye' : '⬆ Yükselt ' + sv + '/' + EN_SEVIYE + ' — ' + bedel(id) + '₺';
-      y.onclick = () => {
-        if((seviye[id] || 0) >= EN_SEVIYE) return;
-        if(para < bedel(id)) return duyur('Paran yetmiyor');
-        para -= bedel(id); seviye[id] = (seviye[id] || 0) + 1; paraYaz(); ayarla(); kaydet(); galeriCiz(); duyur('Hız arttı!');
-      };
-      kutucuk.appendChild(y);
-    }
-    liste.appendChild(kutucuk);
-  });
+// garaj: ayrı küçük sahne, araba döner tablada
+const garajSahne = new THREE.Scene();
+garajSahne.background = new THREE.Color(0x1e293b);
+garajSahne.add(new THREE.HemisphereLight(0xffffff, 0x555566, 1));
+const lamba = new THREE.DirectionalLight(0xffffff, 0.6);
+lamba.position.set(4, 7, 6); garajSahne.add(lamba);
+kutu(garajSahne, 0x334155, 40, 0.1, 30, 0, -0.35, 0);            // zemin
+kutu(garajSahne, 0x475569, 40, 12, 0.3, 0, 5.6, -8);             // arka duvar
+for(let x = -12; x <= 12; x += 6) kutu(garajSahne, 0xfde047, 0.25, 4.5, 0.1, x, 2.5, -7.8); // duvar ışıkları
+const tabla = new THREE.Group(); garajSahne.add(tabla);
+tabla.add(new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.4, 0.3, 32), M(0x94a3b8)));
+tabla.children[0].position.y = -0.15;
+garajKamera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.5, 60);
+garajKamera.position.set(0, 2.7, 7);
+garajKamera.lookAt(0, 0.3, 0);
+let bakilan = 0, sergi = null;
+const el = id => document.getElementById(id);
+// sürüş düğmeleri garajda üstte kalmasın diye garaj katmanı onları örter
+function goster(i){
+  bakilan = (i + ARABALAR.length) % ARABALAR.length;
+  const a = ARABALAR[bakilan], id = a[0], var_ = sahip.has(id), sv = seviye[id] || 0;
+  if(sergi) tabla.remove(sergi);
+  sergi = (modeller[bakilan] || (modeller[bakilan] = donerArabasi(a))).clone();
+  tabla.add(sergi);
+  el('gad').textContent = a[1] + ' (' + (bakilan + 1) + '/' + ARABALAR.length + ')';
+  el('gbilgi').textContent = 'Hız: ' + Math.round(hizBul(id) * 3.6) + ' km/s' + (var_ ? ' · Seviye ' + sv + '/' + EN_SEVIYE : ' · Fiyat: ' + FIYAT[id] + '₺');
+  el('al').textContent = !var_ ? 'Satın Al — ' + FIYAT[id] + '₺' : bakilan === secili ? '✔ Kullanılıyor' : 'Bunu Sür';
+  el('yukselt').hidden = !var_;
+  el('yukselt').textContent = sv >= EN_SEVIYE ? '⭐ Son seviye' : '⬆ Yükselt — ' + bedel(id) + '₺';
 }
+el('onceki').onclick = () => goster(bakilan - 1);
+el('sonraki').onclick = () => goster(bakilan + 1);
+el('al').onclick = () => {
+  const a = ARABALAR[bakilan], id = a[0];
+  if(!sahip.has(id)){
+    if(para < FIYAT[id]) return duyur('Paran yetmiyor');
+    para -= FIYAT[id]; sahip.add(id); paraYaz(); duyur('Araba senin! 🎉');
+  }
+  arabaSec(bakilan); ayarla(); kaydet(); goster(bakilan);
+};
+el('yukselt').onclick = () => {
+  const id = ARABALAR[bakilan][0];
+  if((seviye[id] || 0) >= EN_SEVIYE) return;
+  if(para < bedel(id)) return duyur('Paran yetmiyor');
+  para -= bedel(id); seviye[id] = (seviye[id] || 0) + 1; paraYaz(); ayarla(); kaydet(); goster(bakilan); duyur('Hız arttı!');
+};
 if(!sahip.has(ARABALAR[secili][0])) arabaSec(ARABALAR.findIndex(a => a[0] === 'kucuk'));
 ayarla();
 paraYaz();
 galeri.hidden = true;
 document.getElementById('degis').onclick = () => {
   for(const k in bas) bas[k] = false;
-  galeriCiz(); galeri.hidden = false;
+  goster(secili); galeri.hidden = false; document.body.classList.add('garajda');
 };
-document.getElementById('kapat').onclick = () => { galeri.hidden = true; };
+document.getElementById('kapat').onclick = () => { galeri.hidden = true; document.body.classList.remove('garajda'); };
 scene.add(araba);
 
 // kontroller
@@ -447,7 +476,7 @@ function dongu(simdi){
   requestAnimationFrame(dongu);
   const dt = Math.min(0.05, (simdi - son) / 1000 || 0);
   son = simdi;
-  if(!galeri.hidden) return renderer.render(scene, camera);
+  if(!galeri.hidden){ tabla.rotation.y += dt * 0.6; return renderer.render(garajSahne, garajKamera); }
   const gaz = bas.gaz || tus.w || tus.arrowup, fren = bas.fren || tus.s || tus.arrowdown;
   const don = (bas.sol || tus.a || tus.arrowleft ? 1 : 0) - (bas.sag || tus.d || tus.arrowright ? 1 : 0);
   if(gaz) hiz += (hiz < 0 ? 30 : ivme) * dt;
