@@ -1209,11 +1209,13 @@ function dongu(simdi){
   const elFreni = !yaya && !!(bas.kay || tus[' ']);
   if(elFreni) hiz -= Math.sign(hiz) * Math.min(Math.abs(hiz), 9 * dt);
   direksiyon += (don * 0.5 - direksiyon) * Math.min(1, dt * 8);
-  yon += direksiyon * Math.max(-1, Math.min(1, hiz / 8)) * (elFreni ? 3.6 : 3) * dt;
+  // havadayken direksiyon tutmaz: araba dönmeden düz uçar
+  const havada = !yaya && araba.position.y > yukseklik(araba.position.x, araba.position.z) + 0.35;
+  if(!havada) yon += direksiyon * Math.max(-1, Math.min(1, hiz / 8)) * (elFreni ? 3.6 : 3) * dt;
   const p = araba.position;
   // dönerken frene basınca ya da hızlı keskin dönüşte arka kayar
   const tutus = elFreni ? (don ? 14 : 0.9) : fren && don && hiz > 12 ? 1.6 : don && hiz > 28 ? 3.5 : 12;
-  gidis += (yon - gidis) * Math.min(1, dt * tutus);
+  if(!havada) gidis += (yon - gidis) * Math.min(1, dt * tutus);
   const kayiyor = Math.abs(yon - gidis) > 0.13 && Math.abs(hiz) > 10 && p.y < 0.5 + yukseklik(p.x, p.z);
   p.x -= Math.sin(gidis) * hiz * dt;
   p.z -= Math.cos(gidis) * hiz * dt;
@@ -1245,15 +1247,18 @@ function dongu(simdi){
   const sagH = yukseklik(p.x - iz, p.z + ix), solH = yukseklik(p.x + iz, p.z - ix);
   // tepeden hızlı geçince havalanır, yere sertçe inince hasar alır
   const yerH = yukseklik(p.x, p.z);
-  dikeyHiz -= 22 * dt;
+  dikeyHiz -= 36 * dt; // süzülmesin, çabuk insin
   if(p.y + dikeyHiz * dt > yerH + 0.02) p.y += dikeyHiz * dt;
   else {
-    if(dikeyHiz < -11) hasarVer(1, -dikeyHiz);
+    if(dikeyHiz < -14) hasarVer(1, -dikeyHiz);
     dikeyHiz = Math.max(0, Math.min(14, (yerH - p.y) / Math.max(dt, 0.001)));
     p.y = yerH;
   }
   hiz -= (onH - arkaH) / 2.8 * 9 * dt;
-  araba.rotation.set(Math.atan2(onH - arkaH, 2.8), yon, Math.atan2(sagH - solH, 2), 'YXZ');
+  if(p.y > yerH + 0.35){ // havada yana yatmaz, yavaşça düzelir
+    const k = Math.max(0, 1 - dt * 4);
+    araba.rotation.set(araba.rotation.x * k, yon, araba.rotation.z * k, 'YXZ');
+  } else araba.rotation.set(Math.atan2(onH - arkaH, 2.8), yon, Math.atan2(sagH - solH, 2), 'YXZ');
   for(const k of koniler){
     const g = k.g, dx = g.position.x - p.x, dz = g.position.z - p.z, u = dx * dx + dz * dz;
     if(u < 4.4 && Math.abs(hiz) > 1){ // koniye çarpınca uçar ve devrilir
