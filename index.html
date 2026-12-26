@@ -4961,7 +4961,7 @@ function aracYapici(){
   };
   // kabin: camdan örülür, üstüne tavan ve direkler biner. o = {z:[[z,y]..], y0, y1, w0, w1, tavan:[z1,z2], direk:[[alt1,alt2,üst1,üst2,malzeme]..]}
   Y.kabin = o => {
-    Y.dam = o.z;
+    Y.dam = o.z; Y.tavan = o.tavan;
     const gen = y => o.w0 + (o.w1 - o.w0) * (y - o.y0) / (o.y1 - o.y0);
     const kesit = kal => z => {
       const T = cizgide(o.z, z), e = Math.max(o.y0 - 0.03, T - 0.07), r = Math.min(0.12, (T - o.y0) * 0.5 + 0.02);
@@ -5381,9 +5381,19 @@ function aracModeli(type, modelId){
     const d = z >= Y.dam[0][0] && z <= Y.dam[Y.dam.length - 1][0] ? cizgide(Y.dam, z) + 0.03 : 0;
     return [z, +(Math.max(cizgide(Y.ust, z), d) + 0.012).toFixed(3)];
   });
+  // sürücünün gözü (iç ekran kamerası), tavan yüksekliği ve arkası dik mi (steyşın, jip, minibüs)
+  const [t1, t2] = Y.tavan, dam = Math.max(...Y.dam.map(p => p[1]));
+  bilgi.goz = {x: -0.33, y: cizgide(Y.dam, t1) - 0.13, z: t1 - 0.1};
+  bilgi.boy = dam; bilgi.tavanSon = t2; bilgi.dikArka = bilgi.L - t2 < 1.15;
   return ARAC_CACHE[ad] = {geo, bilgi};
 }
 // kaputtan bagaja, gövdenin hatlarını izleyen çift yarış şeridi (ışınla ölçülmez; gövde profilinden alınır)
+const ARAC_GOZ = {x: 0, y: 1.25, z: 0.15};
+function icEkranGizle(mesh, gizli){
+  if(!mesh || !!mesh.userData.icGizli === gizli) return;
+  mesh.userData.icGizli = gizli;
+  mesh.children.forEach(ch => { if(ch.name === 'cam' || ch.name === 'ic') ch.visible = !gizli; });
+}
 function yarisSeridi(mesh, mat){
   const p = mesh.userData.arac.profil;
   const Y = aracYapici();
@@ -5402,7 +5412,7 @@ function gercekAraba(g, renk, type, modelId){
   const mal = {boya: aracBoyasi(renk), cam: ARAC_CAM, ic: M(a.ic || 0x4b4f57), trim: TRIM_M, izgara: DARK_GRILLE_M, krom: CHROME_M, far: HEAD_M, stop: TAIL_M, stop2: M(0xdc2626), koyu: M(0x15181e), gumus: M(0xb8c0ca), sari: TAXI_M};
   Object.keys(geo).forEach(k => {
     const m = new THREE.Mesh(geo[k], mal[k] || M(+k));
-    if(k === 'far' || k === 'stop') m.name = k;
+    if(k === 'far' || k === 'stop' || k === 'cam' || k === 'ic') m.name = k;
     g.add(m);
   });
   addTo(g, GEO.plate, PLATE_M, 0, a.plakaA, a.L + 0.06);
@@ -5419,7 +5429,7 @@ function gercekAraba(g, renk, type, modelId){
     addTo(w, j.jant, RIM_M, 0, 0, 0);
     if(j.beyaz) addTo(w, j.beyaz, M(0xf8fafc), 0, 0, 0);
   }));
-  g.userData.arac = {L: a.L, W: a.W, kanat: !!a.kanat, profil: a.profil, isikY: a.plakaA + 0.02};
+  g.userData.arac = {L: a.L, W: a.W, kanat: !!a.kanat, profil: a.profil, isikY: a.plakaA + 0.02, goz: a.goz, boy: a.boy, tavanSon: a.tavanSon, dikArka: a.dikArka};
 }
 /* ================= Gerçekçi motorlar ================= */
 // Arabalarla aynı yöntem: her model kendi hatlarından örülür, malzemeye göre birleşir, önbellekte paylaşılır.
@@ -7611,7 +7621,7 @@ function updateFriendCompanion(dt){
         if(ts){
           ts.speakerBox.visible = peerTrk;
           ts.lidPivot.visible = peerTrk;
-          ts.lidPivot.rotation.x = peerTrk ? 0.92 : 0;
+          ts.lidPivot.rotation.x = peerTrk ? BAGAJ_ACI : 0;
           if(peerTrk && peerRc && ts.cones){
             const pulse = 1 + Math.abs(Math.sin(performance.now() * 0.018)) * 0.32;
             ts.cones.forEach(c => c.scale.set(pulse, pulse, 1));
@@ -9723,10 +9733,13 @@ function popBurst(){
 const SPK_CONE_GEO = new THREE.CylinderGeometry(0.18, 0.11, 0.09, 12).rotateX(Math.PI / 2);
 const SPK_RING_GEO = new THREE.CylinderGeometry(0.22, 0.22, 0.04, 12).rotateX(Math.PI / 2);
 const SPK_DUST_GEO = new THREE.SphereGeometry(0.06, 8, 6);
+const BAGAJ_ACI = -0.95; // eksi: kapak yukarı açılır
 function attachTrunkSoundSystem(carGroup, paintCol, isSport){
-  const deckY = isSport ? 0.72 : 0.95; // bagaj üst yüzeyi (gövdenin tam üstü, içinde kaybolmaz)
+  // sedanda bagajın üstüne, arkası dik araçlarda (steyşın, jip, minibüs) bagaj ağzına oturur
+  const a = carGroup.userData.arac, dik = a.dikArka, zK = dik ? a.L - 0.08 : Math.min(1.55, a.L - 0.55);
+  const deckY = dik ? 0.62 : Math.min(cizgide(a.profil, zK), cizgide(a.profil, a.L - 0.3) + 0.06) - 0.02;
   const speakerBox = new THREE.Group();
-  speakerBox.position.set(0, deckY, 1.55);
+  speakerBox.position.set(0, deckY, zK);
   // Bagaj içi koyu halı zemin (açık bagaj boşluğu hissi verir)
   const bayFloor = new THREE.Mesh(B(1.52, 0.04, 0.96), M(0x0a0a0d));
   bayFloor.position.set(0, 0.02, 0);
@@ -9765,13 +9778,16 @@ function attachTrunkSoundSystem(carGroup, paintCol, isSport){
   carGroup.add(speakerBox);
   // Bagaj kapağı: menteşesi arka cama yakın (z=1.08), açılınca (+0.92 rad) arkadan yukarı doğru kalkar!
   const lidPivot = new THREE.Group();
-  lidPivot.position.set(0, deckY + 0.03, 1.08);
+  const kapak = new THREE.Group(); // kapak parçaları; dik arkada tavandan yana açılır
+  if(dik){ lidPivot.position.set(0, cizgide(a.profil, a.tavanSon), a.tavanSon); kapak.rotation.x = 1.0; }
+  else lidPivot.position.set(0, deckY + 0.03, zK - 0.47);
+  lidPivot.add(kapak);
   const lidMesh = new THREE.Mesh(B(1.54, 0.05, 0.98), M(paintCol));
   lidMesh.position.set(0, 0, 0.49);
-  lidPivot.add(lidMesh);
+  kapak.add(lidMesh);
   const lidInner = new THREE.Mesh(B(1.44, 0.02, 0.88), M(0x15151a));
   lidInner.position.set(0, -0.025, 0.49);
-  lidPivot.add(lidInner);
+  kapak.add(lidInner);
   lidPivot.visible = false;
   carGroup.add(lidPivot);
   return {speakerBox, lidPivot, cones};
@@ -9841,7 +9857,7 @@ function buildOwnedVehicleMesh(vehId){
     trunkSys = attachTrunkSoundSystem(mesh, S.mods.paint || def.color, isSport);
     trunkSys.speakerBox.visible = !!C.trunkOpen;
     trunkSys.lidPivot.visible = !!C.trunkOpen;
-    trunkSys.lidPivot.rotation.x = C.trunkOpen ? 0.92 : 0;
+    trunkSys.lidPivot.rotation.x = C.trunkOpen ? BAGAJ_ACI : 0;
   }
   const maxV = def.speed + (S.mods.spoiler ? 0.5 : 0) + (S.mods.turbo ? 1.5 : 0) + (S.mods.egzoz ? 0.3 : 0);
   mesh.userData.vehCtrl = {beam, beamSpot, heads, tails, headOn, headOff, tailOn, tailOff, sigL, sigR, trunkSys, maxV, isMoto};
@@ -14274,7 +14290,7 @@ function toggleCarTrunk(){
   if(C.trunkSys){
     C.trunkSys.speakerBox.visible = C.trunkOpen;
     C.trunkSys.lidPivot.visible = C.trunkOpen;
-    C.trunkSys.lidPivot.rotation.x = C.trunkOpen ? 0.92 : 0;
+    C.trunkSys.lidPivot.rotation.x = C.trunkOpen ? BAGAJ_ACI : 0;
   }
   if($('trunkBtn')) $('trunkBtn').textContent = C.trunkOpen ? '🔊 Bagaj: Açık' : '🔊 Bagaj & Hoparlör Aç';
   broadcastCoopPos(true);
@@ -15151,6 +15167,7 @@ function frame(now){
   } else if(C.driving){
     playerMesh.visible = false;
     const isFirstPersonVeh = C.camDist <= 0.1;
+    const surMesh = C.activeVeh === 'police' ? policeCarMesh : ownedCarMesh, surA = C.activeVeh !== 'moto' && surMesh ? surMesh.userData.arac : null;
     // Sürüşte direksiyon çevrilince bakış yönü (P.yaw) de yavaşça yolun/gidonun önüne doğru toplansın
     if(Math.abs(C.steer || 0) > 0.05 || Math.abs(C.v) > 0.3){
       P.yaw += (-Math.PI / 2 - P.yaw) * Math.min(1, dt * 3.5);
@@ -15175,14 +15192,17 @@ function frame(now){
         leanZ * 0.85
       );
     } else if(isFirstPersonVeh){
-      // Araba iç ekran (kaput üstü/direksiyon hizası)
+      // Araba iç ekran: sürücü koltuğundan yola bakış
       const carYaw = C.h + (C.slip || 0);
       const steerTurn = -(C.steer || 0) * 0.15;
-      camera.position.set(C.x - Math.sin(carYaw) * 0.15, 1.25, C.z - Math.cos(carYaw) * 0.15);
+      const goz = surA ? surA.goz : ARAC_GOZ, gs = Math.sin(carYaw + Math.PI), gc = Math.cos(carYaw + Math.PI); // sürücünün gözü
+      camera.position.set(C.x + goz.x * gc + goz.z * gs, goz.y, C.z - goz.x * gs + goz.z * gc);
       camera.rotation.set(P.pitch - 0.08, carYaw + Math.PI + (P.yaw + Math.PI / 2) + steerTurn, 0);
     } else {
       // arkadan takip kamerası: araba gövdesi görüşü kapatmasın, yol önde görünsün
-      camera.position.set(C.x - Math.sin(C.h) * C.camDist, 1.2 + C.camDist * 0.28, C.z - Math.cos(C.h) * C.camDist);
+      // yüksek araçlarda (minibüs, jip) kamera gövdenin içine girmesin
+      const yuksek = surA && surA.boy > 1.6, kd = yuksek ? Math.max(C.camDist, surA.L + 1.0) : C.camDist;
+      camera.position.set(C.x - Math.sin(C.h) * kd, Math.max(1.2 + C.camDist * 0.28, yuksek ? surA.boy + 0.4 : 0), C.z - Math.cos(C.h) * kd);
       camera.rotation.set(P.pitch - 0.15, C.h + Math.PI + (P.yaw + Math.PI / 2), 0);
     }
   } else if(D.driving){
@@ -15288,6 +15308,9 @@ function frame(now){
       CAR_STATE.x = C.x; CAR_STATE.z = C.z; CAR_STATE.h = C.h;
     }
   }
+  // iç ekranda koyu cam ve koltuklar gizlenir ki yol açık görünsün
+  icEkranGizle(ownedCarMesh, C.driving && C.activeVeh === 'car' && C.camDist <= 0.1);
+  icEkranGizle(policeCarMesh, C.driving && C.activeVeh === 'police' && C.camDist <= 0.1);
   if(ownedCarMesh){
     ownedCarMesh.position.set(CAR_STATE.x, 0, CAR_STATE.z);
     ownedCarMesh.rotation.y = CAR_STATE.h + Math.PI + ((C.driving && C.activeVeh === 'car') ? (C.slip || 0) : 0);
@@ -16578,7 +16601,7 @@ function rainSoundUpdate(){
 
 /* ================= Güncelleme kontrolü ================= */
 // Sürüm numarası yayinla.sh ile her yayında değişir. Sunucudaki version.json farklıysa oyun kendiliğinden yenilenir.
-const APP_VERSION = '2026-12-26-011841';
+const APP_VERSION = '2026-12-26-104506';
 let updateShown = false, latestVersion = '';
 // köşede küçük sürüm etiketi: hangi sürümde olduğumuz görünsün
 (function(){
