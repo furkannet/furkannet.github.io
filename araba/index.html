@@ -47,6 +47,8 @@ body.garajda #ssol,body.garajda #ssag,body.garajda #kamera{display:none}
 body.garajda #gorev,body.garajda #soy{display:none}
 #harita{position:fixed;left:calc(12px + env(safe-area-inset-left));top:44px;width:110px;height:110px;border-radius:14px;border:2px solid #fff9;pointer-events:none}
 body.garajda #harita{display:none}
+#inbin{right:calc(26px + env(safe-area-inset-right));bottom:102px;width:54px;height:54px;font-size:24px}
+body.yaya #ssol,body.yaya #ssag,body.yaya #kamera,body.yaya #degis,body.yaya #kadran,body.yaya #hiz,body.garajda #inbin{display:none}
 #fps{position:fixed;top:78px;right:14px;color:#fff;font-size:11px}
 </style>
 </head>
@@ -55,6 +57,7 @@ body.garajda #harita{display:none}
 <div id="hiz">0 km/s</div>
 <button id="ses">🔊</button>
 <button id="kamera">🎥</button>
+<button id="inbin">🚶</button>
 <button id="ssol">⬅</button><button id="ssag">➡</button>
 <div id="fps"></div>
 <div id="ad"></div>
@@ -372,7 +375,11 @@ function kopya(m){
 }
 const modelAl = i => modeller[i] || (modeller[i] = donerArabasi(ARABALAR[i]));
 let icte = false;
-function icKapat(){ if(model) donerArabasi.ic(model, false); }
+function icKapat(){
+  if(!model) return;
+  donerArabasi.ic(model, false);
+  model.traverse(o => { if(o.userData.ezik) o.geometry = o.userData.ezik; });
+}
 let secili = Math.max(0, ARABALAR.findIndex(a => a[0] === (localStorage.getItem('araba') || 'bugatti')));
 let model, tekerler = [], onler = [], adSure = 0;
 function arabaSec(i){
@@ -451,7 +458,7 @@ el('al').onclick = () => {
     if(para < FIYAT[id]) return duyur('Paran yetmiyor');
     para -= FIYAT[id]; sahip.add(id); paraYaz(); duyur('Araba senin! 🎉');
   }
-  arabaSec(bakilan); ayarla(); kaydet(); goster(bakilan);
+  onar(); arabaSec(bakilan); ayarla(); kaydet(); goster(bakilan); // garajdan çıkan araba tamirli
 };
 el('yukselt').onclick = () => {
   const id = ARABALAR[bakilan][0];
@@ -584,7 +591,7 @@ function sesGuncelle(gazda, kayiyor){
   if(!ses) return;
   const v = Math.abs(hiz), vites = Math.min(5, Math.floor(v / 12)), devir = v < 0.5 ? (gazda ? 0.4 : 0) : 0.25 + (v - vites * 12) / 16;
   const f = 38 + devir * 90 + vites * 6, t = ses.ac.currentTime;
-  ses.ana.gain.setTargetAtTime(sesAcik && galeri.hidden ? 1 : 0, t, 0.05);
+  ses.ana.gain.setTargetAtTime(sesAcik && galeri.hidden && !yaya ? 1 : 0, t, 0.05);
   ses.osc[0].frequency.setTargetAtTime(f, t, 0.05);
   ses.osc[1].frequency.setTargetAtTime(f * 0.5, t, 0.05);
   ses.filtre.frequency.setTargetAtTime(350 + devir * 900 + (gazda ? 400 : 0), t, 0.05);
@@ -642,8 +649,9 @@ function trafikGuncelle(dt, p){
       }
     }
     const dx = p.x - a.x, dz = p.z - a.z, u = Math.hypot(dx, dz);
-    if(u < 3){ // çarpışma
+    if(u < 3 && !yaya){ // çarpışma
       const n = u || 1;
+      hasarVer(dx * Math.sin(yon) + dz * Math.cos(yon) > 0 ? -1 : 1, Math.abs(hiz) + a.v * 0.5);
       p.x = a.x + dx / n * 3; p.z = a.z + dz / n * 3;
       hiz *= -0.3;
     }
@@ -668,15 +676,29 @@ function dukkan(x, z, yan, ciz){ // yan: ön yüzün baktığı yön (+1 / -1)
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = yan > 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(g);
   ciz(g); engel(x, z, 13, 13);
 }
-dukkan(16, 16, -1, g => {
-  kutu(g, 0xf3e2c0, 13, 6, 12, 0, 3, -0.5);
-  kutu(g, 0x8f2d20, 13.4, 0.8, 12.4, 0, 6.4, -0.5);                      // çatı
-  [-3.8, 3.8].forEach(u => { kutu(g, 0x7dd3fc, 3.6, 2.6, 0.2, u, 1.9, 5.55); kutu(g, 0x5b3a22, 0.14, 2.6, 0.24, u, 1.9, 5.56); });
-  kutu(g, 0x5b3a22, 2.2, 3.2, 0.2, 0, 1.6, 5.56);                        // kapı
-  for(let i = 0; i < 12; i++) kutu(g, i % 2 ? 0xffffff : 0xdc2626, 1.05, 0.14, 1.8, -5.8 + i * 1.05, 3.7, 6.3).rotation.x = 0.3; // tente
-  const y = new THREE.Mesh(new THREE.PlaneGeometry(9, 2), tabela('🍕 PİZZACI', '#b91c1c', '#ffffff'));
-  y.position.set(0, 5, 5.56); g.add(y);
-});
+// pizzacı: içi boş, kapıdan girilir. Yerel eksen: ön yüz +z (yola bakar) → dünya (16 - z, 16 + x)
+const pizzaUst = new THREE.Group(); // çatı, tente, tabela: içerideyken gizlenir
+{
+  const g = new THREE.Group(); g.position.set(16, 0, 16); g.rotation.y = -Math.PI / 2; scene.add(g); g.add(pizzaUst);
+  const duvar = (w, h, d, x, z, renk = 0xf3e2c0) => { kutu(g, renk, w, h, d, x, h / 2, z); engel(16 - z, 16 + x, d, w); };
+  kutu(g, 0xc08457, 12.4, 0.06, 11.6, 0, 0.06, -0.4);                  // zemin
+  duvar(13, 4.2, 0.4, 0, -6.2);                                          // arka
+  duvar(0.4, 4.2, 11.6, -6.3, -0.4); duvar(0.4, 4.2, 11.6, 6.3, -0.4);   // yanlar
+  duvar(5, 1, 0.4, -4, 5.4); duvar(5, 1, 0.4, 4, 5.4);                   // ön alt duvar, ortada kapı boşluğu
+  [-4, 4].forEach(x => { kutu(g, 0x7dd3fc, 4.6, 2.4, 0.08, x, 2.2, 5.4).material = new THREE.MeshLambertMaterial({color: 0x7dd3fc, transparent: true, opacity: 0.3}); kutu(g, 0x5b3a22, 0.14, 2.4, 0.2, x, 2.2, 5.4); });
+  [-1.5, 1.5].forEach(x => kutu(g, 0x5b3a22, 0.2, 4.2, 0.5, x, 2.1, 5.4)); // kapı çerçevesi
+  duvar(6, 1.15, 0.9, 0, -2.6, 0xb91c1c); kutu(g, 0xe5e7eb, 6.3, 0.1, 1.1, 0, 1.2, -2.6); // tezgâh
+  kutu(g, 0x7c2d12, 2.6, 2.4, 1, -3.6, 1.2, -5.4); kutu(g, 0xff8a1a, 1.5, 0.6, 0.1, -3.6, 1.2, -4.86); // fırın
+  [1.4, 2.2].forEach(x => kutu(g, 0xf8fafc, 0.7, 0.12, 0.7, x, 1.31, -2.6));  // pizza kutuları
+  // aşçı
+  kutu(g, 0xf8fafc, 0.7, 0.9, 0.4, 0, 1.45, -4); kutu(g, 0xf1c27d, 0.45, 0.45, 0.4, 0, 2.15, -4); kutu(g, 0xf8fafc, 0.5, 0.35, 0.45, 0, 2.55, -4);
+  [[-4, 2], [4, 2]].forEach(([x, z]) => { duvar(0.3, 0.9, 0.3, x, z, 0x44403c); kutu(g, 0xf8fafc, 1.8, 0.1, 1.8, x, 0.95, z); }); // masalar
+  kutu(pizzaUst, 0xf3e2c0, 13, 1.4, 0.4, 0, 4.9, 5.4);
+  kutu(pizzaUst, 0x8f2d20, 13.4, 0.5, 12.4, 0, 5.85, -0.4);
+  for(let i = 0; i < 12; i++) kutu(pizzaUst, i % 2 ? 0xffffff : 0xdc2626, 1.05, 0.14, 1.6, -5.8 + i * 1.05, 3.9, 6.2).rotation.x = 0.3;
+  const y = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.3), tabela('🍕 PİZZACI', '#b91c1c', '#ffffff'));
+  y.position.set(0, 4.95, 5.62); pizzaUst.add(y);
+}
 dukkan(-16, 16, 1, g => {
   kutu(g, 0xd9d4c7, 13, 9, 11, 0, 4.5, -1);
   kutu(g, 0xb8b2a2, 13.4, 0.5, 3, 0, 0.25, 5.4);                          // basamaklar
@@ -819,7 +841,7 @@ function isGuncelle(dt, p){
   const duruyor = Math.abs(hiz) < 2;
   if(soyBekle > 0) soyBekle -= dt;
   if(pizzaBekle > 0) pizzaBekle -= dt;
-  const soyulur = !kacis && !soyma && soyBekle <= 0 && duruyor && yakin(p, BANKA);
+  const soyulur = !yaya && !kacis && !soyma && soyBekle <= 0 && duruyor && yakin(p, BANKA);
   if(soyEl.hidden === soyulur) soyEl.hidden = !soyulur;
   if(soyma > 0){
     if(!yakin(p, BANKA) || Math.abs(hiz) > 4){ soyma = 0; duyur('Soygun yarıda kaldı'); }
@@ -833,7 +855,7 @@ function isGuncelle(dt, p){
     kirmiziIsik.color.setHex(y ? 0xff2222 : 0x330000); maviIsik.color.setHex(y ? 0x000a33 : 0x2255ff);
   }
   // pizza
-  if(!siparis && !kacis && pizzaBekle <= 0 && duruyor && yakin(p, PIZZA)){
+  if(!siparis && !kacis && pizzaBekle <= 0 && yaya && Math.hypot(kisi.position.x - TEZGAH.x, kisi.position.z - TEZGAH.z) < 1.6){
     do{
       const yol = YOLLAR[Math.floor(Math.random() * YOLLAR.length)], t = -225 + Math.floor(Math.random() * 10) * 50, yan = Math.random() < 0.5 ? -1 : 1, e = Math.random() < 0.5;
       ADRES.x = e ? t : yol + yan * 3.8; ADRES.z = e ? yol + yan * 3.8 : t;
@@ -841,12 +863,13 @@ function isGuncelle(dt, p){
     siparis = 100 + Math.round(Math.hypot(ADRES.x - p.x, ADRES.z - p.z));
     hedefHalka.position.set(ADRES.x, 0, ADRES.z); hedefHalka.visible = true;
     duyur('🍕 Sipariş alındı!');
-  } else if(siparis && duruyor && yakin(p, ADRES)){
+  } else if(siparis && !yaya && duruyor && yakin(p, ADRES)){
     para += siparis; paraYaz(); kaydet(); duyur('✅ Teslim edildi! +' + siparis + '₺');
     siparis = 0; hedefHalka.visible = false; pizzaBekle = 2;
   }
   gorev(kacis > 0 ? '🚨 Polisten kaç: ' + Math.ceil(kacis) + ' sn' : soyma > 0 ? '💰 Soyuluyor... ' + Math.ceil(soyma) :
-    siparis ? '🍕 ' + ok(p, ADRES) + ' · ' + siparis + '₺' : '🍕 Pizzacı ' + ok(p, PIZZA));
+    siparis ? (yaya ? '🍕 Arabaya bin, götür!' : '🍕 ' + ok(p, ADRES) + ' · ' + siparis + '₺') :
+    yaya ? '🍕 Tezgâha yürü' : '🍕 Pizzacıya gir: ' + ok(p, PIZZA));
 }
 soyEl.onclick = () => { if(!soyEl.hidden){ soyma = 4; soyEl.hidden = true; } };
 let performans = 0;
@@ -890,12 +913,141 @@ function haritaCiz(p){
   harita.beginPath(); harita.moveTo(0, -15); harita.lineTo(10, 11); harita.lineTo(0, 5); harita.lineTo(-10, 11); harita.closePath();
   harita.stroke(); harita.fill(); harita.restore();
 }
+// ---- yaya: arabadan inip yürüme ----
+const TEZGAH = {x: 16 + 1.4, z: 16};  // tezgâhın önü
+let yaya = false, yayaYon = 0, adim = 0, icerde = false;
+const kisi = new THREE.Group(); kisi.visible = false; scene.add(kisi);
+kutu(kisi, 0x2563eb, 0.6, 0.75, 0.34, 0, 1.2, 0);
+kutu(kisi, 0xf1c27d, 0.4, 0.42, 0.38, 0, 1.8, 0);
+kutu(kisi, 0x3f2a14, 0.44, 0.14, 0.42, 0, 2.05, 0);
+[-0.09, 0.09].forEach(x => kutu(kisi, 0x111827, 0.06, 0.06, 0.02, x, 1.84, -0.2));
+function uzuv(renk, w, h, x, y){ const e = new THREE.Group(); e.position.set(x, y, 0); kisi.add(e); kutu(e, renk, w, h, w, 0, -h / 2, 0); return e; }
+const bacaklar = [-0.16, 0.16].map(x => uzuv(0x1f2937, 0.24, 0.82, x, 0.84));
+const kollar = [-0.4, 0.4].map(x => uzuv(0xf1c27d, 0.16, 0.66, x, 1.52));
+const inBtn = document.getElementById('inbin');
+function inBin(){
+  if(!yaya){
+    if(Math.abs(hiz) > 2 || kacis > 0) return;
+    // sürücü kapısı tarafında in; orası doluysa öbür taraf
+    const p = araba.position;
+    for(const yan of [-2, 2]){
+      kisi.position.set(p.x + Math.cos(yon) * yan, 0, p.z - Math.sin(yon) * yan);
+      if(!engeller.some(e => kisi.position.x > e[0] - 0.4 && kisi.position.x < e[1] + 0.4 && kisi.position.z > e[2] - 0.4 && kisi.position.z < e[3] + 0.4)) break;
+    }
+    yaya = true; yayaYon = yon; hiz = 0; kisi.visible = true;
+    if(icte) kameraDegis();
+  } else {
+    if(Math.hypot(kisi.position.x - araba.position.x, kisi.position.z - araba.position.z) > 4.5) return duyur('Arabanın yanına git');
+    yaya = false; kisi.visible = false; pizzaUst.visible = true;
+  }
+  inBtn.textContent = yaya ? '🚗' : '🚶';
+  document.body.classList.toggle('yaya', yaya);
+}
+inBtn.onclick = inBin;
+addEventListener('keydown', e => { if(e.key === 'f') inBin(); });
+function yuru(dt, ileri, don){
+  yayaYon += don * 2.6 * dt;
+  const q = kisi.position, v = ileri * 5 * dt, R = 0.35;
+  q.x -= Math.sin(yayaYon) * v; q.z -= Math.cos(yayaYon) * v;
+  for(const e of engeller){ // duvarlardan geçilmez
+    if(q.x <= e[0] - R || q.x >= e[1] + R || q.z <= e[2] - R || q.z >= e[3] + R) continue;
+    const a = q.x - e[0] + R, b = e[1] + R - q.x, c = q.z - e[2] + R, d = e[3] + R - q.z, az = Math.min(a, b, c, d);
+    if(az === a) q.x -= a; else if(az === b) q.x += b; else if(az === c) q.z -= c; else q.z += d;
+  }
+  const ax = q.x - araba.position.x, az = q.z - araba.position.z, u = Math.hypot(ax, az);
+  if(u < 1.5){ q.x = araba.position.x + ax / (u || 1) * 1.5; q.z = araba.position.z + az / (u || 1) * 1.5; }
+  q.y = yukseklik(q.x, q.z);
+  kisi.rotation.y = yayaYon;
+  adim += Math.abs(v) * 2.4;
+  const s = ileri ? Math.sin(adim) * 0.6 : 0;
+  bacaklar[0].rotation.x = s; bacaklar[1].rotation.x = -s; kollar[0].rotation.x = -s; kollar[1].rotation.x = s;
+  icerde = q.x > 10.5 && q.x < 22.4 && q.z > 9.8 && q.z < 22.2;
+  pizzaUst.visible = !icerde;
+}
+
+// ---- hasar: çarpan uç ezilir, ikinci darbede tampon, üçüncüde aynalar kopar ----
+let darbe = [0, 0], sonDarbe = 0, dikeyHiz = 0;
+const parcalar = [];
+const parcaGeo = new THREE.BoxGeometry(1, 1, 1);
+for(let i = 0; i < 10; i++){ const m = new THREE.Mesh(parcaGeo, M(0x333333)); m.visible = false; scene.add(m); parcalar.push({m, vx: 0, vy: 0, vz: 0}); }
+let parcaSira = 0;
+function firlat(renk, w, h, d, yerX, yerY, yerZ){
+  const q = parcalar[parcaSira++ % parcalar.length];
+  araba.updateMatrixWorld();
+  q.m.position.set(yerX, yerY, yerZ); araba.localToWorld(q.m.position);
+  q.m.scale.set(w, h, d); q.m.material = M(renk); q.m.rotation.set(0, yon, 0); q.m.visible = true;
+  q.vx = (Math.random() - 0.5) * 7 - Math.sin(yon) * hiz * 0.2; q.vz = (Math.random() - 0.5) * 7 - Math.cos(yon) * hiz * 0.2; q.vy = 4 + Math.random() * 3;
+}
+function parcaGuncelle(dt){
+  for(const q of parcalar){
+    if(!q.m.visible || (!q.vx && !q.vy && !q.vz)) continue;
+    const m = q.m.position;
+    q.vy -= 18 * dt; m.x += q.vx * dt; m.y += q.vy * dt; m.z += q.vz * dt;
+    q.m.rotation.x += q.vy * dt * 0.8; q.m.rotation.z += q.vx * dt * 0.8;
+    const yer = yukseklik(m.x, m.z) + 0.12;
+    if(m.y < yer){ m.y = yer; q.vx *= 0.5; q.vz *= 0.5; q.vy = Math.abs(q.vy) > 2 ? -q.vy * 0.3 : 0; if(Math.abs(q.vx) + Math.abs(q.vz) < 0.3 && !q.vy){ q.vx = q.vz = 0; q.m.rotation.x = q.m.rotation.z = 0; } }
+  }
+}
+// uc: -1 ön (yerel -z), 1 arka
+function ez(uc, siddet){
+  const a = model.userData.arac, L = a.L;
+  icKapat();
+  model.traverse(m => {
+    if(!m.isMesh || m.name === 'wheel' || !m.userData.govde) return;
+    if(!m.userData.asil){ m.userData.asil = m.geometry; }
+    let g = m.userData.ezik ? m.geometry : m.userData.asil.clone();
+    const poz = g.attributes.position, kopan = darbe[uc < 0 ? 0 : 1];
+    for(let i = 0; i < poz.count; i++){
+      const x = poz.getX(i), y = poz.getY(i), z = poz.getZ(i), d = z * uc - (L - 0.9);
+      if(d <= 0) continue;
+      // aynı noktadaki köşeler aynı kayar, gövde yırtılmaz
+      const r = Math.abs(Math.sin(x * 37.1 + y * 91.7 + z * 17.3) * 1000) % 1;
+      poz.setXYZ(i, x * (1 - d * 0.06 * siddet), y - d * 0.12 * r * siddet, z - uc * d * (0.18 + r * 0.22) * siddet);
+    }
+    if(kopan === 2) g = kirp(g, (x, y, z) => z * uc > L - 0.55 && y < 0.75); // tampon bölgesi kopar
+    if(kopan === 3) g = kirp(g, (x, y) => Math.abs(x) > a.W && y > 0.8);       // aynalar
+    g.attributes.position.needsUpdate = true;
+    m.geometry = g; m.userData.ezik = g;
+  });
+}
+// koşula uyan üçgenleri çıkarır
+function kirp(geo, atilacak){
+  const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, tut = [];
+  for(let t = 0; t + 2 < p.count; t += 3){
+    let x = 0, y = 0, z = 0;
+    for(let k = 0; k < 3; k++){ x += p.getX(t + k) / 3; y += p.getY(t + k) / 3; z += p.getZ(t + k) / 3; }
+    if(!atilacak(x, y, z)) tut.push(t, t + 1, t + 2);
+  }
+  const yeni = new THREE.BufferGeometry();
+  for(const ad in g.attributes){
+    const a = g.attributes[ad], n = a.itemSize, d = new Float32Array(tut.length * n);
+    tut.forEach((i, j) => { for(let k = 0; k < n; k++) d[j * n + k] = a.array[i * n + k]; });
+    yeni.setAttribute(ad, new THREE.BufferAttribute(d, n));
+  }
+  return yeni;
+}
+function hasarVer(uc, hizi){
+  if(hizi < 9 || performans - sonDarbe < 0.7) return;
+  sonDarbe = performans;
+  const i = uc < 0 ? 0 : 1, a = model.userData.arac, renk = ARABALAR[secili][3];
+  darbe[i] = Math.min(3, darbe[i] + 1);
+  ez(uc, Math.min(1, hizi / 30));
+  const boyaRenk = parseInt(renk.slice(1), 16);
+  firlat(0x93c5fd, 0.12, 0.04, 0.16, 0.4, 0.8, uc * a.L); firlat(0x222222, 0.3, 0.1, 0.14, -0.5, 0.6, uc * a.L); // cam, plastik kırıkları
+  if(darbe[i] === 2) firlat(boyaRenk, a.W * 1.8, 0.28, 0.32, 0, 0.5, uc * a.L);
+  if(darbe[i] === 3){ firlat(boyaRenk, 0.24, 0.14, 0.12, a.W, 1.05, -0.5); firlat(boyaRenk, 0.24, 0.14, 0.12, -a.W, 1.05, -0.5); }
+}
+function onar(){
+  darbe = [0, 0];
+  modeller.forEach(m => m && m.traverse(o => { if(o.userData.asil){ o.geometry = o.userData.asil; o.userData.ezik = o.userData.asil = null; } }));
+  parcalar.forEach(q => { q.m.visible = false; });
+}
 let gidis = 0, izSayac = 0;
 const hedef = new THREE.Vector3();
 // arabanın ön ve arka ucu binaya girerse dışarı itilir
 const R = 1.1;
 function carpisma(p){
-  let carpti = false;
+  let carpti = 0; // 1: ön uç, 2: arka uç
   for(let u = -1; u <= 1; u += 2){
     const x = p.x - Math.sin(yon) * u * 1.3, z = p.z - Math.cos(yon) * u * 1.3;
     for(const e of engeller){
@@ -903,7 +1055,7 @@ function carpisma(p){
       if(x <= e[0] - r || x >= e[1] + r || z <= e[2] - r || z >= e[3] + r) continue;
       const sol = x - e[0] + r, sag = e[1] + r - x, on = z - e[2] + r, arka = e[3] + r - z, az = Math.min(sol, sag, on, arka);
       if(az === sol) p.x -= sol; else if(az === sag) p.x += sag; else if(az === on) p.z -= on; else p.z += arka;
-      carpti = true;
+      carpti = u > 0 ? 1 : 2;
       break;
     }
   }
@@ -920,8 +1072,9 @@ function dongu(simdi){
   const dt = Math.min(0.05, (simdi - son) / 1000 || 0);
   son = simdi;
   if(!galeri.hidden){ sesGuncelle(false, false); tabla.rotation.y += dt * 0.6; return renderer.render(garajSahne, garajKamera); }
-  const gaz = bas.gaz || tus.w || tus.arrowup, fren = bas.fren || tus.s || tus.arrowdown;
-  const don = (bas.sol || tus.a || tus.arrowleft ? 1 : 0) - (bas.sag || tus.d || tus.arrowright ? 1 : 0);
+  let gaz = bas.gaz || tus.w || tus.arrowup, fren = bas.fren || tus.s || tus.arrowdown;
+  let don = (bas.sol || tus.a || tus.arrowleft ? 1 : 0) - (bas.sag || tus.d || tus.arrowright ? 1 : 0);
+  if(yaya){ yuru(dt, (gaz ? 1 : 0) - (fren ? 1 : 0), don); don = 0; gaz = fren = false; hiz = 0; }
   if(gaz) hiz += (hiz < 0 ? 30 : ivme) * dt;
   if(fren) hiz -= (hiz > 0 ? (don && hiz > 12 ? 9 : 30) : 8) * dt;
   if(!gaz && !fren) hiz -= Math.sign(hiz) * Math.min(Math.abs(hiz), 6 * dt);
@@ -946,7 +1099,9 @@ function dongu(simdi){
     p.z = Math.max(-uc, Math.min(uc, p.z));
     hiz *= -0.3;
   }
-  if(carpisma(p) && Math.abs(hiz) > 1) hiz *= -0.3;
+  const vurus = carpisma(p);
+  if(vurus && Math.abs(hiz) > 1){ hasarVer(vurus === 1 ? -1 : 1, Math.abs(hiz)); hiz *= -0.35; }
+  parcaGuncelle(dt);
   const gx = p.x - GOL.x, gz = p.z - GOL.z, gu = Math.hypot(gx, gz); // göle girilmez
   if(gu < GOL.r + 2){ p.x = GOL.x + gx / gu * (GOL.r + 2); p.z = GOL.z + gz / gu * (GOL.r + 2); hiz *= 0.9; }
   isiklar(simdi / 1000);
@@ -958,7 +1113,15 @@ function dongu(simdi){
   const ix = -Math.sin(yon), iz = -Math.cos(yon);
   const onH = yukseklik(p.x + ix * 1.4, p.z + iz * 1.4), arkaH = yukseklik(p.x - ix * 1.4, p.z - iz * 1.4);
   const sagH = yukseklik(p.x - iz, p.z + ix), solH = yukseklik(p.x + iz, p.z - ix);
-  p.y = yukseklik(p.x, p.z);
+  // tepeden hızlı geçince havalanır, yere sertçe inince hasar alır
+  const yerH = yukseklik(p.x, p.z);
+  dikeyHiz -= 22 * dt;
+  if(p.y + dikeyHiz * dt > yerH + 0.02) p.y += dikeyHiz * dt;
+  else {
+    if(dikeyHiz < -11) hasarVer(1, -dikeyHiz);
+    dikeyHiz = Math.max(0, Math.min(14, (yerH - p.y) / Math.max(dt, 0.001)));
+    p.y = yerH;
+  }
   hiz -= (onH - arkaH) / 2.8 * 9 * dt;
   araba.rotation.set(Math.atan2(onH - arkaH, 2.8), yon, Math.atan2(sagH - solH, 2), 'YXZ');
   for(const k of koniler){
@@ -983,7 +1146,13 @@ function dongu(simdi){
   hedef.y = Math.max(hedef.y + p.y, yukseklik(hedef.x, hedef.z) + 3);
   const yanik = sinyal && (simdi % 800) < 400;
   for(const m of sinyaller) m.visible = !!yanik && m.userData.yan === sinyal;
-  if(icte){
+  if(yaya){
+    const q = kisi.position, uzak = icerde ? 3 : 6;
+    hedef.set(q.x + Math.sin(yayaYon) * uzak, q.y + (icerde ? 9 : 3.8), q.z + Math.cos(yayaYon) * uzak);
+    camera.position.lerp(hedef, Math.min(1, dt * 6));
+    const on = icerde ? 2.5 : 0; // içeride tezgâh ve aşçı da görünsün
+    camera.lookAt(q.x - Math.sin(yayaYon) * on, q.y + 1.2, q.z - Math.cos(yayaYon) * on);
+  } else if(icte){
     donerArabasi.ic(model, true);
     donerArabasi.guncelle(-don, Math.abs(hiz) * 3.6, dt);
     const g = model.userData.arac.goz;
