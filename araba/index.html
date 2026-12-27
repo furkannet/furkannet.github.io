@@ -213,7 +213,7 @@ const OTOPARK = {x: 75, z: -25}, COCUK = {x: -75, z: -25};   // bu iki adada bin
 const OZEL = [[-16, 16], [-16, -16], [-84, 16], [116, -16], [-16, 184], ...PIZZACILAR, ...MARKETLER, ...GARAJLAR];
 ADALAR.forEach(([x1, x2], i) => ADALAR.forEach(([z1, z2], j) => {
   const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2, w = x2 - x1, d = z2 - z1;
-  const cadde = Math.abs(cz) === 125;   // virajlı cadde buradan geçer
+  const yatay = Math.abs(cz) === 125, dikey = Math.abs(cx) === 225, cadde = yatay || dikey;   // virajlı cadde buradan geçer
   const park = !cadde && (i * 7 + j * 3) % 8 === 2;
   ada(kaldirim, w, d, cx, 0.03, cz);
   if(park || cadde) ada(cim, w - 5, d - 5, cx, 0.05, cz);
@@ -221,7 +221,7 @@ ADALAR.forEach(([x1, x2], i) => ADALAR.forEach(([z1, z2], j) => {
     const x = cx + a * 9, z = cz + b * 9;
     if(OZEL.some(o => o[0] === x && o[1] === z)) return; // dükkân ve benzinci arsaları
     if((cx === OTOPARK.x && cz === OTOPARK.z) || (cx === COCUK.x && cz === COCUK.z)) return;
-    if(cadde){ parkAgac.push([x, 0, cz + b * 16, k, 0.7]); engel(x, cz + b * 16, 0.8, 0.8); return; }
+    if(cadde){ const tx = dikey ? cx + a * 16 : x, tz = yatay ? cz + b * 16 : z; parkAgac.push([tx, 0, tz, k, 0.7]); engel(tx, tz, 0.8, 0.8); return; }
     if(park){ parkAgac.push([x, 0, z, k, 0.8]); engel(x, z, 0.9, 0.9); return; }
     const n = (i * 3 + j * 5 + k * 3) % TIPLER.length, t = TIPLER[n];
     yapilar[n].push([x, t[1] / 2, z]);
@@ -266,21 +266,35 @@ function serit(noktalar, en, renk, y){
 }
 // şehirden çıkan toprak yollar: S şeklinde virajlı
 const toprakYollar = [[0, -1, DIS - 8], [0, 1, DIS - 8], [1, 0, DIS - 8], [-1, 0, -GOL.x - GOL.r - 6]].map(([ax, az, uc]) => {
-  const boy = uc - SINIR, genlik = Math.min(22, boy / 9), yol = [];
-  for(let i = 0; i <= 48; i++){
-    const t = i / 48, ana = SINIR + boy * t, yan = genlik * Math.sin(t * Math.PI * 3);
+  const boy = uc - SINIR, genlik = Math.min(30, boy / 7), yol = [];
+  for(let i = 0; i <= 96; i++){
+    const t = i / 96, ana = SINIR + boy * t, yan = genlik * Math.sin(t * Math.PI * 5);
     yol.push(ax ? [ax * ana, yan] : [yan, az * ana]);
   }
   serit(yol, 12, 0x9a7b4f, 0.04);
   return yol;
 });
-// şehir içinde dalgalı iki cadde: kaldırım, asfalt, şerit çizgisi
+{ // virajlı yarış pisti (ağaçsız kalsın ve haritada görünsün diye yol listesine eklenir)
+  const pist = [];
+  for(let i = 0; i <= 160; i++){
+    const a = i / 160 * Math.PI * 2, k = 1 + 0.2 * Math.sin(5 * a);
+    pist.push([250 + 150 * k * Math.cos(a), -410 + 55 * k * Math.sin(a)]);
+  }
+  serit(pist, 14, 0xdc2626, 0.05); serit(pist, 11.5, 0x41474f, 0.07);
+  toprakYollar.push(pist);
+}
+// şehir içinde dalgalı caddeler: kaldırım, asfalt, şerit çizgisi
 const caddeler = [-125, 125].map(z0 => {
   const yol = [];
   for(let i = 0; i <= 154; i++){ const x = -307 + i * 614 / 154; yol.push([x, z0 + 9 * Math.sin(x * Math.PI / 50)]); }
   serit(yol, 13, 0xd1d5db, 0.065); serit(yol, 9.5, 0x565e6b, 0.08);
   return yol;
-});
+}).concat([-225, 225].map(x0 => {
+  const yol = [];
+  for(let i = 0; i <= 154; i++){ const z = -307 + i * 614 / 154; yol.push([x0 + 9 * Math.sin(z * Math.PI / 50), z]); }
+  serit(yol, 13, 0xd1d5db, 0.067); serit(yol, 9.5, 0x565e6b, 0.082);
+  return yol;
+}));
 {
   const cizgi = [];
   caddeler.forEach(yol => { for(let i = 1; i < yol.length - 1; i += 2) cizgi.push([yol[i][0], 0.095, yol[i][1], Math.atan2(yol[i + 1][0] - yol[i - 1][0], yol[i + 1][1] - yol[i - 1][1])]); });
@@ -338,9 +352,14 @@ function yayaGuncelle(dt, zaman, p){
 // tırmanılabilen dağ: kesik koni; yukseklik() hem çizimle hem arabayla aynı
 const DAG = {x: 260, z: 410, r: 95, tepe: 12, h: 42};
 // küçük tepeler: [x, z, yarıçap, yükseklik]
-const TEPELER = [[-90, -390, 30, 6], [-200, -440, 24, 5], [80, -370, 26, 5], [190, -450, 34, 8], [330, -400, 28, 6], [-380, -390, 36, 8],
+const TEPELER = [[-90, -390, 30, 6], [-200, -440, 24, 5], [-380, -390, 36, 8],
   [-90, 380, 28, 6], [-210, 450, 34, 8], [-370, 370, 26, 5], [90, 450, 22, 4], [420, 390, 24, 5], [-400, -180, 30, 6], [-410, 190, 30, 6],
-  [380, -170, 26, 5], [440, 90, 32, 7], [370, 200, 22, 4]];
+  [380, -170, 26, 5], [440, 90, 32, 7], [370, 200, 22, 4],
+  // arazi parkurunun tümsekleri
+  [-165, -345, 8, 1.6], [-200, -352, 9, 2], [-245, -365, 8, 1.7], [-285, -360, 10, 2.4], [-290, -420, 9, 2], [-280, -450, 8, 1.5],
+  [-235, -462, 10, 2.6], [-175, -455, 8, 1.7], [-140, -390, 9, 2], [-215, -395, 11, 3], [-170, -420, 8, 1.5]];
+const ARAZI = {x1: -310, x2: -120, z1: -480, z2: -335};
+const araziIci = (x, z) => x > ARAZI.x1 && x < ARAZI.x2 && z > ARAZI.z1 && z < ARAZI.z2;
 function yukseklik(x, z){
   // dağ: bir yanı dik bir yanı yatık, üstü girintili çıkıntılı; etek ve zirve düzgün birleşir
   const d = Math.hypot(x - DAG.x, z - DAG.z), a = Math.atan2(z - DAG.z, x - DAG.x);
@@ -358,7 +377,7 @@ const bosYer = (x, z, pay) => Math.hypot(x - DAG.x, z - DAG.z) > DAG.r + pay && 
 TEPELER.forEach(([x, z, r, h]) => {
   const profil = [];
   for(let i = 6; i >= 0; i--){ const c = Math.cos(i / 6 * Math.PI / 2); profil.push(new THREE.Vector2(r * i / 6, h * c * c)); }
-  const m = new THREE.Mesh(new THREE.LatheGeometry(profil, 16), M(x > SINIR && Math.abs(z) < SINIR ? 0xd4ae5f : 0x5c8f43));
+  const m = new THREE.Mesh(new THREE.LatheGeometry(profil, 16), M(araziIci(x, z) ? 0x8b6b42 : x > SINIR && Math.abs(z) < SINIR ? 0xd4ae5f : 0x5c8f43));
   m.position.set(x, 0.01, z); scene.add(m);
 });
 { // dağın yüzeyi yukseklik() ile birebir; yükseğe göre toprak, kaya, kar
@@ -399,7 +418,7 @@ cogalt(new THREE.PlaneGeometry(0.35, 3).rotateX(-Math.PI / 2), 0xfacc15, cevreCi
   yerde(new THREE.CircleGeometry(5, 24), 0x4d7c3a, x, z, 0.09);
 });
 const agaclar = parkAgac.slice();
-const yolUstu = (x, z, pay) => toprakYollar.some(y => y.some(([a, b]) => Math.hypot(x - a, z - b) < pay));
+const yolUstu = (x, z, pay) => araziIci(x, z) || toprakYollar.some(y => y.some(([a, b]) => Math.hypot(x - a, z - b) < pay));
 function ekAgac(x1, x2, z1, z2, adet){
   for(let i = 0; i < adet; i++){
     const x = rast(x1, x2), z = rast(z1, z2), o = rast(0.8, 1.6);
@@ -510,7 +529,15 @@ function kopya(m){
   sakla.forEach(([o, u]) => { o.userData = u; });
   return k;
 }
-const modelAl = i => modeller[i] || (modeller[i] = donerArabasi(ARABALAR[i]));
+// canavar jip: listenin sonunda; trafikte ve park yerinde kullanılmaz
+ARABALAR.push(['canavar', '🛞 Canavar Jip 4x4', 'suv', '#16a34a']);
+const SIVIL = ARABALAR.length - 1;
+function canavarYap(m){
+  m.position.y = 0.4;
+  for(const t of m.children) if(t.name === 'wheel'){ t.scale.setScalar(1.6); t.position.y = t.position.y * 1.6 - 0.4; t.position.x *= 1.18; }
+  return m;
+}
+const modelAl = i => modeller[i] || (modeller[i] = i === SIVIL ? canavarYap(donerArabasi(ARABALAR[i])) : donerArabasi(ARABALAR[i]));
 let icte = false;
 function icKapat(){
   if(!model) return;
@@ -522,7 +549,7 @@ let model, tekerler = [], onler = [], adSure = 0;
 function arabaSec(i){
   secili = i % ARABALAR.length;
   if(model){ icKapat(); araba.remove(model); }
-  model = modeller[secili] || (modeller[secili] = donerArabasi(ARABALAR[secili]));
+  model = modelAl(secili);
   araba.add(model);
   tekerler = model.children.filter(m => m.name === 'wheel');
   onler = tekerler.filter(m => m.position.z < 0);
@@ -531,10 +558,10 @@ function arabaSec(i){
 }
 arabaSec(secili);
 // para, sahip olunan arabalar ve galeri
-const FIYAT = {kucuk: 0, tofas: 1800, kartal: 2200, sedan: 2500, taksi: 3500, klasik: 4200, minibus: 5000, pickup: 5800, suv: 6800,
+const FIYAT = {kucuk: 0, tofas: 1800, kartal: 2200, sedan: 2500, taksi: 3500, klasik: 4200, minibus: 5000, pickup: 5800, suv: 6800, canavar: 8000,
   spor: 7500, elektrikli: 8800, luks: 10000, gwagon: 12500, lambo: 16000, ferrari: 21000, bugatti: 30000};
 // her modelin kendi hızı (m/s); yükseltme hızı ve hızlanmayı artırır
-const HIZ = {kucuk: 24, tofas: 26, kartal: 27, sedan: 30, taksi: 31, klasik: 32, minibus: 28, pickup: 33, suv: 35,
+const HIZ = {kucuk: 24, tofas: 26, kartal: 27, sedan: 30, taksi: 31, klasik: 32, minibus: 28, pickup: 33, suv: 35, canavar: 34,
   spor: 40, elektrikli: 42, luks: 41, gwagon: 43, lambo: 48, ferrari: 51, bugatti: 56};
 const EN_SEVIYE = 5;
 const seviye = JSON.parse(localStorage.getItem('seviye') || '{}');
@@ -624,7 +651,7 @@ YOLLAR.forEach((yol, i) => [0, 1].forEach(eksen => {
     if(yol === 0 && Math.abs(t) < 60) continue;                              // başlangıç yeri boş
     const x = eksen ? t : yol + yan * 8.2, z = eksen ? yol + yan * 8.2 : t;
     if(parkli.some(m => Math.hypot(m.position.x - x, m.position.z - z) < 6)) continue;
-    const tur = (i * 5 + k * 7 + eksen * 3) % ARABALAR.length;
+    const tur = (i * 5 + k * 7 + eksen * 3) % SIVIL;
     const m = kopya(modelAl(tur));
     m.position.set(x, 0, z);
     m.rotation.y = eksen ? (yan > 0 ? -Math.PI / 2 : Math.PI / 2) : (yan > 0 ? 0 : Math.PI);
@@ -799,7 +826,7 @@ function trafikGuncelle(dt, p){
   });
 }
 trafik.forEach((a, i) => {
-  a.model = kopya(modelAl((i * 3 + 1) % ARABALAR.length));
+  a.model = kopya(modelAl((i * 3 + 1) % SIVIL));
   a.tekerler = a.model.children.filter(m => m.name === 'wheel');
   a.model.visible = false; scene.add(a.model);
 });
@@ -1011,7 +1038,7 @@ function isGuncelle(dt, p){
     para += siparis; paraYaz(); kaydet(); duyur('✅ Teslim edildi! +' + siparis + '₺');
     siparis = 0; hedefHalka.visible = false; pizzaBekle = 2;
   }
-  gorev(kacis > 0 ? '🚨 Polisten kaç: ' + Math.ceil(kacis) + ' sn' : soyma > 0 ? '💰 Soyuluyor... ' + Math.ceil(soyma) :
+  gorev(etap && !kacis ? '🚩 Parkur ' + etap + '/' + ETAP.length + ': ' + ok(p, {x: ETAP[etap][0], z: ETAP[etap][1]}) + ' · ' + Math.ceil(etapSure) + ' sn' : kacis > 0 ? '🚨 Polisten kaç: ' + Math.ceil(kacis) + ' sn' : soyma > 0 ? '💰 Soyuluyor... ' + Math.ceil(soyma) :
     taksi ? (yolcuBekle > 0 ? '🚕 Yolcu bekleniyor...' : yaya ? '🚕 Arabana bin' : taksi === 1 ? '🙋 Yolcu: ' + ok(p, DURAK) : '🚕 Götür: ' + ok(p, DURAK) + ' · ' + ucret + '₺') :
     siparis ? (yaya ? '🍕 Arabaya bin, götür!' : '🍕 ' + ok(p, ADRES) + ' · ' + siparis + '₺') :
     yaya ? '🍕 Tezgâha yürü' : '🍕 Pizzacıya gir: ' + ok(p, enYakin(p, pizzalar).kapi));
@@ -1054,6 +1081,7 @@ function haritaCiz(p){
   nokta('#15803d', BANKA.x, BANKA.z, 12, 'B');
   marketler.forEach(d => nokta('#0e7490', d.kapi.x, d.kapi.z, 10, 'M'));
   garajlar.forEach(d => nokta('#7e22ce', d.kapi.x, d.kapi.z, 10, '🔧'));
+  nokta('#c2410c', ETAP[etap][0], ETAP[etap][1], 10, '🚩');
   nokta('#2563eb', OTOPARK.x, OTOPARK.z, 9, 'O');
   nokta('#db2777', COCUK.x, COCUK.z, 9, 'Ç');
   nokta('#1d4ed8', GALERI.x, GALERI.z, 11, 'G');
@@ -1403,7 +1431,7 @@ GARAJLAR.forEach(([X, Z, yan]) => dukkan(X, Z, yan, g => {
   [-10, 10].forEach(dz => { for(let i = 0; i <= 8; i++) cizgi.push([x - 16 + i * 4, 0.07, z + dz]); });
   cogalt(new THREE.PlaneGeometry(0.15, 6).rotateX(-Math.PI / 2), 0xf8fafc, cizgi);
   [[-14, -10], [-6, -10], [2, -10], [10, -10], [-10, 10], [-2, 10], [14, 10]].forEach(([a, b], i) => {
-    const tur = (i * 3 + 1) % ARABALAR.length, m = kopya(modelAl(tur));
+    const tur = (i * 3 + 1) % SIVIL, m = kopya(modelAl(tur));
     m.position.set(x + a, 0, z + b); m.rotation.y = b < 0 ? Math.PI : 0; m.visible = false; scene.add(m); parkli.push(m);
     engel(x + a, z + b, 2.1, 4.4); m.userData = {tur, engel: engeller[engeller.length - 1]};
   });
@@ -1430,6 +1458,23 @@ GARAJLAR.forEach(([X, Z, yan]) => dukkan(X, Z, yan, g => {
     c.scale.setScalar(0.6); c.position.set(a, 0, b); c.rotation.y = i * 1.7; g.add(c);
   });
   [[-8, -7.5, 3, 6], [7, -7, 8.6, 1], [-7, 7, 6, 1], [7, 7, 6.6, 6.6]].forEach(([a, b, w, d]) => engel(x + a, z + b, w, d));
+}
+// ---- arazi: çamur gölleri ve süreli kontrol noktaları ----
+const CAMUR = [[-265, -340, 13], [-185, -378, 14], [-258, -425, 12], [-150, -455, 11], [-195, -420, 9]];
+CAMUR.forEach(([x, z, r]) => yerde(new THREE.CircleGeometry(r, 20), 0x4a2f17, x, z, 0.06));
+const camurda = p => p.y < 0.5 && CAMUR.some(([x, z, r]) => Math.hypot(p.x - x, p.z - z) < r);
+const ETAP = [[-140, -345], [-222, -340], [-295, -385], [-262, -470], [-200, -440], [-132, -425]];
+const etapHalka = halka(0xfb923c, ETAP[0][0], ETAP[0][1]);
+let etap = 0, etapSure = 0;
+function araziGuncelle(dt, p){
+  if(etap && (etapSure -= dt) <= 0){ etap = 0; etapHalka.position.set(ETAP[0][0], 0, ETAP[0][1]); duyur('⏱️ Süre bitti!'); }
+  if(yaya || Math.hypot(p.x - ETAP[etap][0], p.z - ETAP[etap][1]) > 6) return;
+  if(!etap) etapSure = 90;
+  if(++etap === ETAP.length){
+    const odul = 500 + Math.ceil(etapSure) * 5; etap = 0;
+    para += odul; paraYaz(); kaydet(); duyur('🏁 Parkur bitti! +' + odul + '₺');
+  } else duyur('🚩 ' + etap + '/' + ETAP.length);
+  etapHalka.position.set(ETAP[etap][0], yukseklik(ETAP[etap][0], ETAP[etap][1]), ETAP[etap][1]);
 }
 let gidis = 0, izSayac = 0;
 const hedef = new THREE.Vector3();
@@ -1471,6 +1516,7 @@ function dongu(simdi){
   if(fren) hiz -= (hiz > 0 ? (don && hiz > 12 ? 9 : 30) : 8) * dt;
   if(!gaz && !fren) hiz -= Math.sign(hiz) * Math.min(Math.abs(hiz), 6 * dt);
   const sinir = benzin <= 0 ? 6 : tokluk <= 0 ? enHiz * 0.5 : enHiz; // benzin bitince sürünür, açken yavaşlar
+  if(camurda(araba.position) && secili !== SIVIL && hiz > 9) hiz -= Math.min(hiz - 9, 45 * dt); // çamura yalnız canavar jip saplanmaz
   const egimli = yokus > 0 ? Math.max(0.35, 1 - yokus * 1.2) : 1 - yokus * 0.8, azami = sinir * egimli;
   if(hiz > azami) hiz -= Math.min(hiz - azami, 28 * dt);
   hiz = Math.max(-10, hiz);
@@ -1509,6 +1555,7 @@ function dongu(simdi){
   geceGuncelle(performans);
   isGuncelle(dt, p);
   ihtiyacGuncelle(dt, p);
+  araziGuncelle(dt, p);
   if(simdi - haritaT > 120){ haritaT = simdi; haritaCiz(p); }
   // dağda araba yüzeye yaslanır, yokuş yukarı yavaşlar
   const ix = -Math.sin(yon), iz = -Math.cos(yon);
@@ -1582,7 +1629,7 @@ function dongu(simdi){
     donerArabasi.guncelle(-don, Math.abs(hiz) * 3.6, dt);
     const g = model.userData.arac.goz;
     araba.updateMatrixWorld();
-    camera.position.copy(araba.localToWorld(goz.set(g.x, g.y, g.z)));
+    camera.position.copy(araba.localToWorld(goz.set(g.x, g.y + model.position.y, g.z)));
     camera.quaternion.copy(araba.quaternion).multiply(egim);
   } else {
     camera.position.lerp(hedef, Math.min(1, dt * 6));
