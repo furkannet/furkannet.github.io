@@ -398,6 +398,8 @@ function inis(K, x, z, yb, r = 0.3, cift = false){ // ana dikme ve teker
   const S_ = v => { K.sil(SIYAH, r, r, 0.18, v, r, z, 'x'); K.sil(0xb8bec7, r * 0.45, r * 0.45, 0.2, v, r, z, 'x', 8); };
   if(cift){ S_(x - 0.16); S_(x + 0.16); } else S_(x); K.boru(0xb8bec7, [x, r, z], [x * (x ? 0.8 : 1), yb, z], 0.055, 6);
 }
+// iniş takımı ayrı gruptur: havada y0 yüksekliğine toplanır
+function takimEkle(g, T, y0){ const t = new THREE.Group(); T.bitir(t); t.name = 'takim'; t.userData.y0 = y0; g.add(t); }
 const yanSerit = (a, b) => (j, i) => i === 11 || i === 5 ? b : a;
 function pervaneliUcak(){
   const g = new THREE.Group(), K = yapici(), ak = P(BEYAZ), kir = P(0xd92727);
@@ -409,8 +411,8 @@ function pervaneliUcak(){
   K.kanat(ak, [[0, 1.95, 3.15, 1.05, 0.12], [1.9, 1.98, 3.4, 0.75, 0.07]]); K.kuyruk((j, i) => j === 1 ? kir : ak, [[1.95, 2.7, 1.5, 0.14], [2.7, 3.2, 1.05, 0.1], [3.45, 3.65, 0.7, 0.06]]);
   K.kutu2(SIYAH, 0.2, 0.18, 0.05, 0.27, 1.62, -3.86); K.sil(SIYAH, 0.04, 0.04, 0.3, 0.3, 1.0, -3.0, 'y', 6);
   kapi(K, 0.752, -1.1, 0.0, 1.2, 2.0, 1.85);
-  inis(K, 0, -2.9, 1.1, 0.26); iki(s => { inis(K, s * 1.2, -0.2, 1.05, 0.32); K.tup(kir, [[-0.62, 0.05, 0.06, 0.42, 2, s * 1.2], [-0.3, 0.15, 0.2, 0.42, 2.4, s * 1.2], [0.05, 0.14, 0.18, 0.42, 2.4, s * 1.2], [0.5, 0.03, 0.04, 0.44, 2, s * 1.2]]); });
-  K.bitir(g); pervane(g, 1.55, -3.95, 1.4, 0xd92727); return g;
+  const T = yapici(); inis(T, 0, -2.9, 1.1, 0.26); iki(s => { inis(T, s * 1.2, -0.2, 1.05, 0.32); T.tup(kir, [[-0.62, 0.05, 0.06, 0.42, 2, s * 1.2], [-0.3, 0.15, 0.2, 0.42, 2.4, s * 1.2], [0.05, 0.14, 0.18, 0.42, 2.4, s * 1.2], [0.5, 0.03, 0.04, 0.44, 2, s * 1.2]]); });
+  K.bitir(g); takimEkle(g, T, 1.1); pervane(g, 1.55, -3.95, 1.4, 0xd92727); return g;
 }
 function ciftKanatli(){
   const g = new THREE.Group(), K = yapici(), sari = P(0xf6bd16), kir = P(0xcf2424), ahsap = 0x9a6b3a;
@@ -422,8 +424,8 @@ function ciftKanatli(){
   for(const z of [-0.35, 0.65]){ K.sil(SIYAH, 0.3, 0.3, 0.06, 0, 2.18, z); K.halka(0x7c4a1e, 0.3, 0.05, 0, 2.2, z, Math.PI / 2); K.cokgen(CAM, [[-0.24, 2.2, z - 0.36], [0.24, 2.2, z - 0.36], [0.18, 2.5, z - 0.24], [-0.18, 2.5, z - 0.24]], [0, 0.3, -1]); }
   K.kure(0x7c4a1e, 0.17, 0.19, 0.18, 0, 2.52, 0.68); K.kure(0xe0a983, 0.12, 0.13, 0.08, 0, 2.48, 0.55, 8, 6); K.kutu(SIYAH, 0.24, 0.07, 0.06, 0, 2.53, 0.49); K.kutu(0x6b4423, 0.4, 0.3, 0.26, 0, 2.25, 0.72); K.tup(P(0xdc2626), [[0.75, 0.08, 0.05, 2.36], [1.2, 0.07, 0.04, 2.42], [1.6, 0.06, 0.03, 2.36]]); // pilot ve atkısı
   K.kanat(kir, [[0, 1.8, 2.0, 1.05, 0.09], [1.65, 1.82, 2.25, 0.7, 0.06]]); K.kuyruk((j, i) => i >= 2 && i <= 6 ? P(BEYAZ) : kir, [[1.75, 1.7, 1.3, 0.1], [2.4, 2.0, 1.15, 0.08], [2.95, 2.35, 0.75, 0.05]]);
-  iki(s => { inis(K, s * 0.95, -1.15, 0.4, 0.36); K.boru(sari, [s * 0.35, 1.05, -1.3], [s * 0.95, 0.36, -1.15], 0.05, 6); K.boru(sari, [s * 0.35, 1.05, -0.5], [s * 0.95, 0.36, -1.15], 0.05, 6); }); K.boru(KOYU, [-0.95, 0.36, -1.15], [0.95, 0.36, -1.15], 0.045, 6); K.boru(KOYU, [0, 1.55, 2.5], [0, 0.14, 2.85], 0.045, 5); K.sil(SIYAH, 0.14, 0.14, 0.09, 0, 0.14, 2.88, 'x', 10);
-  K.bitir(g); pervane(g, 1.55, -2.42, 1.3, 0xcf2424); return g;
+  const T = yapici(); iki(s => { inis(T, s * 0.95, -1.15, 0.4, 0.36); T.boru(sari, [s * 0.35, 1.05, -1.3], [s * 0.95, 0.36, -1.15], 0.05, 6); T.boru(sari, [s * 0.35, 1.05, -0.5], [s * 0.95, 0.36, -1.15], 0.05, 6); }); T.boru(KOYU, [-0.95, 0.36, -1.15], [0.95, 0.36, -1.15], 0.045, 6); K.boru(KOYU, [0, 1.55, 2.5], [0, 0.14, 2.85], 0.045, 5); K.sil(SIYAH, 0.14, 0.14, 0.09, 0, 0.14, 2.88, 'x', 10);
+  K.bitir(g); takimEkle(g, T, 1.05); pervane(g, 1.55, -2.42, 1.3, 0xcf2424); return g;
 }
 function motorKaport(K, r, x, y, z, R, L){ // jet motoru
   K.tup((j, i) => j === 0 ? KROM : r, [[z, R * 0.92, R * 0.92, y, 2, x], [z + L * 0.08, R, R, y, 2, x], [z + L * 0.45, R * 1.02, R * 1.02, y, 2, x], [z + L * 0.85, R * 0.72, R * 0.72, y, 2, x]], 12, false);
@@ -443,8 +445,8 @@ function yolcuUcagi(){
   iki(s => { motorKaport(K, ak, s * 3.1, 1.12, -1.9, 0.62, 2.3); K.kutu(0xdde3ea, 0.14, 0.4, 1.4, s * 3.1, 1.78, -0.6); K.kutu(I(s > 0 ? 0x22c55e : 0xef4444), 0.08, 0.06, 0.2, s * 8.15, 2.36, 2.2); for(const x of [2.4, 4.6, 6.2]) K.tup(0xcfd6de, [[1.4 + x * 0.12, 0.06, 0.08, 1.78 + x * 0.04, 2, s * x], [2.6 + x * 0.12, 0.05, 0.05, 1.76 + x * 0.04, 2, s * x]], 6); });
   K.kanat(ak, [[0, y + 0.75, 5.6, 1.9, 0.18], [3.1, y + 0.95, 6.9, 0.9, 0.08]]); K.kuyruk(mavi, [[y + 0.9, 4.4, 3.2, 0.26], [y + 1.7, 5.4, 2.4, 0.2], [y + 3.5, 6.9, 1.3, 0.1]]);
   iki(s => { K.cokgen(ak, [[s * 0.14, y + 1.95, 6.7], [s * 0.12, y + 2.8, 7.25], [s * 0.12, y + 2.15, 7.5]], [s, 0, 0]); K.cokgen(ak, [[s * 0.12, y + 2.15, 7.62], [s * 0.1, y + 2.85, 7.4], [s * 0.1, y + 2.75, 7.95]], [s, 0, 0]); });
-  inis(K, 0, -5.8, y - 1, 0.32, true); iki(s => { inis(K, s * 1.5, 0.9, 1.9, 0.42, true); }); K.kutu(I(0xef4444), 0.12, 0.1, 0.2, 0, y + 1.38, 0);
-  return K.bitir(g);
+  const T = yapici(); inis(T, 0, -5.8, y - 1, 0.32, true); iki(s => { inis(T, s * 1.5, 0.9, 1.9, 0.42, true); }); K.kutu(I(0xef4444), 0.12, 0.1, 0.2, 0, y + 1.38, 0);
+  K.bitir(g); takimEkle(g, T, 1.9); return g;
 }
 function ozelJet(){
   const g = new THREE.Group(), K = yapici(), ak = P(0xf7f8fa), lac = P(0x14284b), altin = P(0xc9a24a), y = 1.75;
@@ -455,7 +457,7 @@ function ozelJet(){
   K.kanat((j, i) => j === 2 ? altin : P(0xe4e8ed), [[0, 1.3, -0.9, 2.9, 0.3], [0.8, 1.33, -0.5, 2.4, 0.26], [4.9, 1.62, 1.6, 0.95, 0.1], [5.2, 2.35, 2.2, 0.45, 0.04]]);
   iki(s => { motorKaport(K, ak, s * 1.15, y + 0.42, 1.7, 0.42, 2.0); K.kutu(ak, 0.5, 0.12, 1.1, s * 0.75, y + 0.4, 2.6); K.kutu(I(s > 0 ? 0x22c55e : 0xef4444), 0.06, 0.05, 0.16, s * 4.95, 1.66, 1.65); });
   K.kuyruk(lac, [[y + 0.45, 2.9, 2.3, 0.18], [y + 2.2, 4.6, 1.3, 0.1]]); K.kanat(ak, [[0, y + 2.2, 4.5, 1.25, 0.1], [2.0, y + 2.26, 5.2, 0.6, 0.05]]); K.tup(ak, [[4.3, 0.03, 0.04, y + 2.22], [4.7, 0.1, 0.1, y + 2.22], [6.1, 0.03, 0.03, y + 2.22]], 8);
-  inis(K, 0, -4.3, 1.1, 0.24, true); iki(s => inis(K, s * 1.35, 0.9, 1.3, 0.3)); return K.bitir(g);
+  const T = yapici(); inis(T, 0, -4.3, 1.1, 0.24, true); iki(s => inis(T, s * 1.35, 0.9, 1.3, 0.3)); K.bitir(g); takimEkle(g, T, 1.3); return g;
 }
 function savasJeti(){
   const g = new THREE.Group(), K = yapici(), a = 0x7a848f, k = 0x59636e, y = 1.7;
@@ -471,7 +473,7 @@ function savasJeti(){
     K.cokgen(P(0xd92727), [[s * 1.31, y + 1.55, 3.3], [s * 1.33, y + 1.6, 4.3], [s * 1.38, y + 1.8, 4.3], [s * 1.37, y + 1.75, 3.5]], [s, 0, 0]);
   });
   K.kanat((j, i) => j === 0 ? k : a, [[0.5, y + 0.05, -3.4, 5.6, 0.1], [1.15, y + 0.04, -1.5, 4.6, 0.2], [4.7, y, 1.5, 1.5, 0.08]]); K.kanat(a, [[0.9, y - 0.05, 3.1, 1.7, 0.12], [2.7, y - 0.05, 4.3, 0.8, 0.05]]);
-  inis(K, 0, -3.6, 1.2, 0.25); iki(s => inis(K, s * 1.25, 1.2, 1.4, 0.34)); return K.bitir(g);
+  const T = yapici(); inis(T, 0, -3.6, 1.2, 0.25); iki(s => inis(T, s * 1.25, 1.2, 1.4, 0.34)); K.bitir(g); takimEkle(g, T, 1.4); return g;
 }
 function helikopter(rotor){
   const g = new THREE.Group(), K = yapici(), b = P(0x1660b8), ak = P(BEYAZ), kir = P(0xd92727);
