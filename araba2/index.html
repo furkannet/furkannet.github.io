@@ -84,7 +84,7 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="ad"></div>
 <button class="sur" id="sol">◀</button><button class="sur" id="sag">▶</button>
 <button class="sur" id="fren">▼</button><button class="sur" id="gaz">▲</button>
-<button class="kck" id="kamera">🎥</button><button class="kck" id="duzelt">🔄</button><button class="kck" id="garajAc">🔧</button>
+<button class="kck" id="kamera">🎥</button><button class="kck" id="duzelt">🔄</button><button class="kck" id="garajAc">🚗</button>
 <button id="ac" hidden></button>
 <div id="buyukKutu" hidden><canvas id="buyuk"></canvas><button id="hKapat">✖</button><button id="hArti">➕</button><button id="hEksi">➖</button><button id="hBen">📍</button></div>
 <button id="yukari">⬆</button><button id="asagi">⬇</button><button id="bin" hidden></button><button id="gorevAc">📋</button>
@@ -853,7 +853,7 @@ function gorevAl(tur){
   $('gorevKutu').hidden = true;
   if(tur === 'iptal'){ gorevBitir(); return duyur('Görev bırakıldı'); }
   if(tip !== 'kara') return duyur('Önce arabana dön');
-  if(tur === 'tasima' && !arac.romork) return duyur('Taşıma için kamyon ya da tır lazım (🔧)');
+  if(tur === 'tasima' && !arac.romork) return duyur('Taşıma için kamyon ya da tır lazım (🚗)');
   gorevBitir();
   if(tur === 'yaris') return yarisBasla();
   gorevim = {tur, asama: 0};
