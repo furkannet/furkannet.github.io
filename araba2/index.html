@@ -18,6 +18,7 @@ button.bas{background:#f59e0bcc}
 #kamera{right:calc(22px + env(safe-area-inset-right))}
 #duzelt{right:calc(78px + env(safe-area-inset-right))}
 #garajAc{right:calc(134px + env(safe-area-inset-right))}
+#ucakAl{right:calc(190px + env(safe-area-inset-right))}
 #harita{z-index:2;position:fixed;left:calc(10px + env(safe-area-inset-left));top:8px;width:104px;height:104px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px #0008}
 #gorev{position:fixed;left:calc(10px + env(safe-area-inset-left));top:122px;background:#0f172a99;border-left:4px solid #f59e0b;border-radius:8px;padding:5px 10px;font-size:13px;font-weight:700;line-height:1.6;white-space:pre;pointer-events:none}
 #ust{position:fixed;right:calc(10px + env(safe-area-inset-right));top:8px;text-align:right;text-shadow:0 1px 4px #000;pointer-events:none}
@@ -57,7 +58,7 @@ body.garajda .sur,body.garajda .kck,body.garajda #harita,body.garajda #gorev,bod
 #asagi{right:calc(110px + env(safe-area-inset-right))}
 body.ucak #yukari,body.ucak #asagi{display:block}
 body.su #duzelt{bottom:96px}
-body.su #garajAc,body.su #benzin{display:none}
+body.su #garajAc,body.su #ucakAl,body.su #benzin{display:none}
 #bin{display:block;left:50%;bottom:120px;transform:translateX(-50%);border-radius:24px;padding:0 22px;height:48px;font-size:17px;background:#1d4ed8;white-space:nowrap}
 #bin[hidden],body.garajda #bin,body.garajda #gorevAc{display:none}
 #gorevAc{left:calc(186px + env(safe-area-inset-left));bottom:28px;width:46px;height:46px;font-size:20px}
@@ -88,7 +89,7 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="ad"></div>
 <button class="sur" id="sol">◀</button><button class="sur" id="sag">▶</button>
 <button class="sur" id="fren">▼</button><button class="sur" id="gaz">▲</button>
-<button class="kck" id="kamera">🎥</button><button class="kck" id="duzelt">🔄</button><button class="kck" id="garajAc">🚗</button>
+<button class="kck" id="kamera">🎥</button><button class="kck" id="duzelt">🔄</button><button class="kck" id="garajAc">🚗</button><button class="kck" id="ucakAl">✈️</button>
 <button id="ac" hidden></button>
 <div id="buyukKutu" hidden><canvas id="buyuk"></canvas><button id="hKapat">✖</button><button id="hArti">➕</button><button id="hEksi">➖</button><button id="hBen">📍</button></div>
 <button id="yukari">⬆</button><button id="asagi">⬇</button><button id="bin" hidden></button><button id="gorevAc">📋</button>
@@ -478,20 +479,26 @@ function kruvaziyerModeli(){
   return g;
 }
 const UCAKLAR = [
-  {ad: '✈️ Pervaneli uçak', fiyat: 0, hiz: 75, yap: () => { const m = ucakModel.clone(); m.children.find(q => q.type === 'Group').name = 'pervane'; return m; }},
+  {ad: '✈️ Pervaneli uçak', fiyat: 3000, hiz: 75, yap: () => { const m = ucakModel.clone(); m.children.find(q => q.type === 'Group').name = 'pervane'; return m; }},
   {ad: '🛩️ Çift kanatlı', fiyat: 4000, hiz: 60, yap: ciftKanatModeli},
   {ad: '🛫 Yolcu uçağı', fiyat: 12000, hiz: 95, yap: yolcuModeli},
   {ad: '✈️ Özel jet', fiyat: 20000, hiz: 130, yap: () => jetModeli(0xf8fafc, false)},
-  {ad: '🚀 Savaş jeti', fiyat: 35000, hiz: 160, yap: () => jetModeli(0x6b7280, true)}];
+  {ad: '🚀 Savaş jeti', fiyat: 35000, hiz: 160, yap: () => jetModeli(0x6b7280, true)},
+  {ad: '🚁 Helikopter', fiyat: 8000, hiz: 30, heli: true, yap: () => heliModel.clone()}];
 const GEMILER = [
-  {ad: '🛥️ Yat', fiyat: 0, hiz: 22, yap: () => gemiModel},
+  {ad: '🛥️ Yat', fiyat: 5000, hiz: 22, yap: () => gemiModel},
   {ad: '🎣 Balıkçı teknesi', fiyat: 3000, hiz: 16, yap: balikciModeli},
   {ad: '⛵ Yelkenli', fiyat: 4000, hiz: 18, yap: yelkenliModeli},
   {ad: '🚤 Sürat teknesi', fiyat: 6000, hiz: 36, yap: suratModeli},
   {ad: '🛳️ Yolcu gemisi', fiyat: 25000, hiz: 24, yap: kruvaziyerModeli}];
 const FILO = {ucak: UCAKLAR, gemi: GEMILER};
 function filoModel(k, i){ const a = FILO[k][i]; return a.m || (a.m = a.yap()); }
-const filoSecili = k => FILO[k][oku(k, 0)] ? oku(k, 0) : 0;
+const filoSahip = k => oku(k + 'sahip', 0);
+const filoSecili = k => { // sürülecek uçak/gemi: yalnız satın alınmış olan; yoksa -1
+  const s = filoSahip(k), var_ = i => FILO[k][i] && !FILO[k][i].heli && s >> i & 1;
+  return var_(oku(k, 0)) ? oku(k, 0) : FILO[k].findIndex((a, i) => var_(i));
+};
+const heliVar = () => !!(filoSahip('ucak') >> UCAKLAR.findIndex(a => a.heli) & 1);
 
 // ===== kamyon, tır ve römorkları =====
 const tekerGeo = new THREE.CylinderGeometry(0.56, 0.56, 0.45, 12).rotateZ(Math.PI / 2), jantGeo = new THREE.CylinderGeometry(0.27, 0.27, 0.48, 8).rotateZ(Math.PI / 2);
@@ -750,7 +757,6 @@ function duyur(s){ $('ad').textContent = s; adSure = 2.5; }
 const fiyat = s => 300 * (s + 1);
 const sahipMi = i => !!(durum.sahip & (1 << i));
 let kat = 'kara', katNo = 0; // garajda bakılan bölüm ve uçak/gemi sırası
-const filoSahip = k => oku(k + 'sahip', 1);
 function garajYaz(){
   for(const [id, k] of [['katKara', 'kara'], ['katUcak', 'ucak'], ['katGemi', 'gemi']]) $(id).classList.toggle('secili', kat === k);
   for(const id of ['motor', 'teker', 'boya', 'mTeker', 'mSpoyler', 'mNitro']) $(id).hidden = kat !== 'kara';
@@ -758,7 +764,7 @@ function garajYaz(){
     const L = FILO[kat], a = L[katNo];
     $('gad').textContent = a.ad + ' (' + (katNo + 1) + '/' + L.length + ')';
     $('gbilgi').textContent = 'Hız ' + Math.round(a.hiz * 3.6) + ' km/s · ' + (kat === 'ucak' ? 'havaalanında bin' : 'iskelede bin');
-    $('al').textContent = katNo === filoSecili(kat) ? '✔ Bunu kullanıyorsun' : filoSahip(kat) >> katNo & 1 ? '👍 Bunu kullan' : '💰 Satın al · ' + a.fiyat + '₺';
+    $('al').textContent = katNo === filoSecili(kat) ? '✔ Bunu kullanıyorsun' : a.heli && heliVar() ? '✔ Senin · piste git' : filoSahip(kat) >> katNo & 1 ? '👍 Bunu kullan' : '💰 Satın al · ' + a.fiyat + '₺';
     return;
   }
   for(const [id, ad] of [['motor', '🔥 Motor'], ['teker', '🛞 Lastik']])
@@ -774,7 +780,7 @@ function filoGoster(i){
 }
 function katSec(k){
   kat = k;
-  if(k === 'kara') aracSec(durum.arac); else filoGoster(filoSecili(k));
+  if(k === 'kara') aracSec(durum.arac); else filoGoster(Math.max(0, filoSecili(k)));
   garajYaz();
 }
 $('katKara').onclick = () => katSec('kara'); $('katUcak').onclick = () => katSec('ucak'); $('katGemi').onclick = () => katSec('gemi');
@@ -790,7 +796,8 @@ $('al').onclick = () => {
       if(durum.para < f) return duyur('Paran yetmiyor');
       durum.para -= f; yaz(kat + 'sahip', filoSahip(kat) | 1 << katNo); paraYaz(); duyur('🎉 Hayırlı olsun!');
     }
-    yaz(kat, katNo); return garajYaz();
+    if(!FILO[kat][katNo].heli) yaz(kat, katNo);
+    return garajYaz();
   }
   if(!sahipMi(aracNo)){
     if(durum.para < arac.fiyat) return duyur('Paran yetmiyor');
@@ -926,12 +933,17 @@ function mod(yeni){
 function karaya(x, z, bak){
   mod('kara'); p.set(x, yukseklik(x, z), z); yon = bak; kamYon.a = yon; romorkYon = yon; jip.rotation.set(0, yon, 0, 'YXZ');
 }
-function ucagaBin(){ mod('ucak'); p.set(HAVA.x1 + 30, 2.55, 720); yon = kamYon.a = -Math.PI / 2; duyur('✈️ ▲ hızlan, sonra ⬆ ile kalk'); }
-function gemiyeBin(l){ mod('gemi'); p.set(l.sx, 0, l.sz); yon = kamYon.a = Math.atan2(-Math.cos(l.a), -Math.sin(l.a)); duyur('⛴️ Başka bir iskeleye yanaş'); }
+const zeminY = (x, z) => Math.max(yukseklik(x, z), 0);
+function ucagaBin(){
+  if(filoSecili('ucak') < 0) return duyur('Önce 🚗 garajdan ✈️ uçak satın al');
+  const x = p.x, z = p.z, bak = yon; mod('ucak'); p.set(x, zeminY(x, z), z); yon = kamYon.a = bak; duyur('✈️ ▲ hızlan, sonra ⬆ ile kalk');
+}
+$('ucakAl').onclick = () => { if(!$('garaj').hidden) return; if(tip !== 'kara') return duyur('Önce arabana dön'); if(yukseklik(p.x, p.z) < 0.3) return duyur('Burada olmaz'); ucagaBin(); };
+function gemiyeBin(l){ if(filoSecili('gemi') < 0) return duyur('Önce 🚗 garajdan 🚢 gemi satın al'); mod('gemi'); p.set(l.sx, 0, l.sz); yon = kamYon.a = Math.atan2(-Math.cos(l.a), -Math.sin(l.a)); duyur('⛴️ Başka bir iskeleye yanaş'); }
 function ucakSur(dt){
   const gaz = bas.gaz || tus.w || tus.arrowup, fren = bas.fren || tus.s || tus.arrowdown, yukari = bas.yukari || tus.i, asagi = bas.asagi || tus.k;
   const don = (bas.sol || tus.a || tus.arrowleft ? 1 : 0) - (bas.sag || tus.d || tus.arrowright ? 1 : 0);
-  const yerde = p.y <= 2.7 && havaIci(p.x, p.z);
+  const yerde = p.y <= zeminY(p.x, p.z) + 0.4;
   const enHiz = UCAKLAR[filoSecili('ucak')].hiz;
   if(gaz) hiz += enHiz * 0.19 * dt;
   if(fren) hiz -= (yerde ? 26 : 14) * dt;
@@ -942,11 +954,12 @@ function ucakSur(dt){
   p.x = sik(p.x - Math.sin(yon) * hiz * dt, -YARI + 5, YARI - 5); p.z = sik(p.z - Math.cos(yon) * hiz * dt, -YARI + 5, YARI - 5);
   const tirman = hiz > 28 && yukari ? 15 : !yerde && asagi ? -15 : 0;
   p.y = Math.min(170, p.y + tirman * dt);
-  const zemin_ = Math.max(yukseklik(p.x, p.z), 0);
-  if(p.y <= zemin_ + 0.05){
-    if(havaIci(p.x, p.z) && hiz < 55){ if(!yerde) duyur('🛬 İndin!'); p.y = 2.55; }
-    else if(!havaIci(p.x, p.z)){ karaya(PARK.x, PARK.z, 0); return duyur('💥 Uçak düştü! Havaalanındasın'); }
-    else p.y = 2.55;
+  const zemin_ = zeminY(p.x, p.z), kara_ = yukseklik(p.x, p.z) > 0.3;
+  if((yerde && tirman <= 0) || p.y <= zemin_ + 0.05){
+    if(!kara_){ karaya(PARK.x, PARK.z, 0); return duyur('💥 Uçak suya düştü! Havaalanındasın'); }
+    if(!yerde && hiz >= 55){ karaya(PARK.x, PARK.z, 0); return duyur('💥 Çok hızlı indin! Havaalanındasın'); }
+    if(!yerde) duyur('🛬 İndin!');
+    p.y = zemin_;
   }
   egimB += ((tirman > 0 ? 0.22 : tirman < 0 ? -0.2 : 0) - egimB) * Math.min(1, dt * 3);
   egimY = p.y > 3 ? donus * 0.45 : 0;
@@ -980,7 +993,10 @@ function binGuncelle(){
     if(Math.hypot(p.x - PARK.x, p.z - PARK.z) < 24){ tur = 'ucak'; yazi = '✈️ Uçağa bin'; }
     else for(const a of ADALAR) if(Math.hypot(p.x - a.liman.x, p.z - a.liman.z) < 20){ tur = 'gemi' + ADALAR.indexOf(a); yazi = '⛴️ Gemiye bin'; }
   } else if(tip === 'ucak'){
-    if(p.y < 3 && hiz < 3){ tur = 'in'; yazi = '🚗 Uçaktan in'; }
+    if(p.y <= zeminY(p.x, p.z) + 0.4 && hiz < 3){
+      const i = ADALAR.findIndex((a, n) => !acik(n) && Math.hypot(a.x - p.x, a.z - p.z) < a.R);
+      tur = i < 0 ? 'in' : 'kilit'; yazi = i < 0 ? '🚗 Uçaktan in' : '🔒 ' + ADALAR[i].ad + ' kilitli';
+    }
   } else for(let i = 0; i < ADALAR.length; i++){
     l = ADALAR[i].liman;
     if(Math.hypot(p.x - l.sx, p.z - l.sz) < 40 && Math.abs(hiz) < 5){ tur = acik(i) ? 'kara' + i : 'kilit'; yazi = acik(i) ? '🚗 Karaya çık: ' + ADALAR[i].ad : '🔒 ' + ADALAR[i].ad + ' kilitli'; }
@@ -993,7 +1009,7 @@ $('bin').onclick = () => {
   if(binTur === 'heli') return helikoptereBin();
   if(binTur === 'helin') return karaya(p.x, p.z, yon);
   if(binTur === 'ucak') return ucagaBin();
-  if(binTur === 'in') return karaya(PARK.x, PARK.z, 0);
+  if(binTur === 'in') return karaya(p.x, p.z, yon);
   if(binTur.startsWith('gemi')) return gemiyeBin(ADALAR[+binTur.slice(4)].liman);
   if(binTur.startsWith('kara') && binTur.length > 4){ const l = ADALAR[+binTur.slice(4)].liman; karaya(l.x, l.z, Math.atan2(Math.cos(l.a), Math.sin(l.a))); }
 };
@@ -1236,7 +1252,7 @@ const PAD = {x: -30, z: 742}, heliModel = new THREE.Group(), rotor = new THREE.G
 }
 const heliDuran = heliModel.clone(); heliDuran.position.set(PAD.x, 2.55, PAD.z); havaGrup.add(heliDuran);
 { const m = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.1, 20), M(0x6b7280)); m.position.set(PAD.x, 2.54, PAD.z); havaGrup.add(m); }
-function helikoptereBin(){ mod('heli'); heliDuran.visible = false; p.set(PAD.x, 2.55, PAD.z); yon = kamYon.a = 0; duyur('🚁 ⬆ yüksel, ▲ ileri git'); }
+function helikoptereBin(){ if(!heliVar()) return duyur('Önce 🚗 garajdan 🚁 helikopter satın al'); mod('heli'); heliDuran.visible = false; p.set(PAD.x, 2.55, PAD.z); yon = kamYon.a = 0; duyur('🚁 ⬆ yüksel, ▲ ileri git'); }
 function heliSur(dt){
   const ileri = (bas.gaz || tus.w || tus.arrowup ? 1 : 0) - (bas.fren || tus.s || tus.arrowdown ? 1 : 0);
   const don = (bas.sol || tus.a || tus.arrowleft ? 1 : 0) - (bas.sag || tus.d || tus.arrowright ? 1 : 0);
