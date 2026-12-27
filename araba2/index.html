@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-27-214129';
+const SURUM = '2026-12-27-214455';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -121,9 +121,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button><button id="mTeker"></button><button id="mSpoyler"></button><button id="mNitro"></button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-27-214129"></script>
-<script src="../araba/insan.js?v=2026-12-27-214129"></script>
-<script src="modeller.js?v=2026-12-27-214129"></script>
+<script src="../araba/arac.js?v=2026-12-27-214455"></script>
+<script src="../araba/insan.js?v=2026-12-27-214455"></script>
+<script src="modeller.js?v=2026-12-27-214455"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -523,7 +523,7 @@ ARACLAR2.push(
 ARACLAR2.push(
   {ad: '🚑 Ambulans', fiyat: 8000, hiz: 36, arazi: 0.55, camur: 4, tekerR: 0.56, sade: true, goz: [-0.4, 2.05, -2.35], yap: r => MODEL.ambulans(r || 0xf8fafc)},
   {ad: '🚒 İtfaiye', fiyat: 12000, hiz: 28, arazi: 0.65, camur: 6, tekerR: 0.56, sade: true, goz: [-0.5, 2.4, -3.45], yap: r => MODEL.itfaiye(r || 0xdc2626)},
-  {ad: '🏁 Formula yarış arabası', fiyat: 40000, hiz: 62, arazi: 0.4, camur: 3, tekerR: 0.56, sade: true, goz: [0, 1.85, -0.15], yap: r => MODEL.formula(r || 0xdc2626)},
+  {ad: '🏁 Formula yarış arabası', fiyat: 40000, hiz: 62, arazi: 0.4, camur: 3, tekerR: 0.56, sade: true, goz: [0, 1.65, 0.3], yap: r => MODEL.formula(r || 0xdc2626)},
   {ad: '🚌 Otobüs', fiyat: 10000, hiz: 26, arazi: 0.55, camur: 5, tekerR: 0.56, sade: true, goz: [-0.55, 2.4, -4.35], yap: r => MODEL.otobus(r || 0xf59e0b)});
 for(const a of ARACLAR2) if(a.romork) a.romork.dorse = romorkModeli(a.romork.boy, a.romork.renk);
 let romorkYon = 0;
