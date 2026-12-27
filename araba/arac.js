@@ -881,5 +881,354 @@ const yap = ([id, , tip, renk]) => {
 };
 yap.ic = icEkranGizle;
 yap.guncelle = (steer, kmh, dt) => { if(KOKPIT && KOKPIT.g.parent){ C.steer = steer; kokpitGuncelle(kmh, dt); } };
+// ---- motorlar, helikopter ve tekne (döner oyunundan) ----
+const INSAN_CACHE = {}, GOLD_FORK_M = M(0xd4af37);
+const MOTO_CACHE = {};
+function motoYapici(){
+  const Y = aracYapici();
+  Y.boru = (m, a, b, r, r2 = r, seg = 7) => { // iki nokta arası boru
+    const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(), g = new THREE.CylinderGeometry(r2, r, L, seg);
+    g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())));
+    Y.ekle(m, g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+  };
+  Y.boru2 = (m, a, b, r, r2, seg) => [1, -1].forEach(s => Y.boru(m, [s * a[0], a[1], a[2]], [s * b[0], b[1], b[2]], r, r2, seg));
+  Y.hat = (m, p, r, r2 = r) => { for(let i = 1; i < p.length; i++) Y.boru(m, p[i-1], p[i], r + (r2 - r) * (i - 1) / (p.length - 1), r + (r2 - r) * i / (p.length - 1)); };
+  Y.diskX = (m, r, d, x, y, z, seg = 12) => Y.ekle(m, new THREE.CylinderGeometry(r, r, d, seg).rotateZ(Math.PI / 2), x, y, z);
+  Y.kure = (m, rx, ry, rz, x, y, z, dx = 0) => Y.ekle(m, new THREE.SphereGeometry(1, 10, 8), x, y, z, dx, 0, 0, rx, ry, rz);
+  // tekerleği saran çamurluk: a1..a2 açıları (0 = arka, 90 = üst, 180 = ön)
+  Y.camurluk = (m, z, y, r, a1, a2, w, et = 0.05) => {
+    const n = 8, N = i => { const a = (a1 + (a2 - a1) * i / n) * Math.PI / 180, k = Math.cos(a), s = Math.sin(a); return [[w, y + s * (r - et), z + k * (r - et)], [w * 0.8, y + s * r, z + k * r], [0, y + s * (r + 0.018), z + k * (r + 0.018)]]; };
+    for(let i = 0; i < n; i++){ const p = N(i), q = N(i + 1); for(let j = 0; j < 2; j++) [1, -1].forEach(s => { const t = v => [s * v[0], v[1], v[2]]; Y.dort(m, t(p[j]), t(q[j]), t(q[j+1]), t(p[j+1])); }); }
+  };
+  // z boyunca [yarı genişlik, alt, üst] kesitleriyle yuvarlak gövde; kesik: alt kısım daralması
+  Y.damla = (m, t, kesik = 0.55, sirt = 0.03) => Y.orgu(m, t.map(k => k[0]), z => { const k = t.find(q => q[0] === z), [, w, a, u] = k, h = u - a; return [[0, a], [w * kesik, a + h * 0.02], [w * 0.93, a + h * 0.28], [w, a + h * 0.55], [w * 0.86, a + h * 0.82], [w * 0.5, u - sirt * 0.35], [0, u]]; }, true);
+  Y.motorBlok = (m, y, z) => { // karter, silindir ve soğutma kanatları
+    Y.kutu('koyu', 0.26, 0.2, 0.42, 0, y, z); Y.diskX('gumus', 0.115, 0.32, 0, y + 0.01, z + 0.1); Y.diskX('koyu', 0.075, 0.335, 0, y + 0.01, z + 0.1); Y.diskX('gumus', 0.075, 0.31, 0, y - 0.01, z - 0.13);
+    Y.kutu('koyu', 0.22, 0.2, 0.17, 0, y + 0.18, z - 0.1, -0.35); for(let i = 0; i < 4; i++) Y.kutu(m, 0.25, 0.014, 0.21, 0, y + 0.12 + i * 0.045, z - 0.08 - i * 0.017, -0.35);
+  };
+  return Y;
+}
+// jant: kollu ya da telli; lastik profili yuvarlak
+const MOTO_JANT = {};
+function motoJant(tur){
+  if(MOTO_JANT[tur]) return MOTO_JANT[tur];
+  const Y = motoYapici(), genis = tur === 'on' ? 0 : 1, pr = [[0.275, -0.06], [0.315, -0.082], [0.345, -0.07], [0.36, -0.03], [0.36, 0.03], [0.345, 0.07], [0.315, 0.082], [0.275, 0.06]];
+  Y.ekle('lastik', new THREE.LatheGeometry(pr.map(p => new THREE.Vector2(p[0], p[1])), 20).rotateZ(Math.PI / 2), 0, 0, 0);
+  Y.ekle('jant', new THREE.LatheGeometry([[0.278, -0.05], [0.25, -0.035], [0.25, 0.035], [0.278, 0.05]].map(p => new THREE.Vector2(p[0], p[1])), 20).rotateZ(Math.PI / 2), 0, 0, 0);
+  Y.diskX('jant', 0.045, 0.13, 0, 0, 0, 10);
+  if(tur === 'tel') for(let i = 0; i < 16; i++){ const a = i / 16 * TAU, s = i % 2 ? 1 : -1; Y.boru('tel', [s * 0.045, Math.sin(a) * 0.04, Math.cos(a) * 0.04], [0, Math.sin(a + 0.25 * s) * 0.255, Math.cos(a + 0.25 * s) * 0.255], 0.005, 0.005, 4); }
+  else for(let i = 0; i < 5; i++){ const a = i / 5 * TAU; [0.16, -0.16].forEach(k => Y.boru('jant', [0, Math.sin(a) * 0.03, Math.cos(a) * 0.03], [0, Math.sin(a + k) * 0.255, Math.cos(a + k) * 0.255], 0.018, 0.013, 5)); }
+  [1, -1].forEach(s => Y.ekle('fren', new THREE.RingGeometry(0.1, 0.165, 16).rotateY(Math.PI / 2), s * 0.07, 0, 0));
+  const g = {}; Object.keys(Y.parca).forEach(k => { g[k] = yumusakGeo(Y.parca[k]); });
+  return MOTO_JANT[tur] = g;
+}
+const MOTORLAR = {
+  // 🏍️ Yarış motoru: tam grenaj, çift keskin far, sivri kuyruk
+  yaris_motor(Y, s2){
+    Y.motorBlok('gumus', 0.44, 0.02);
+    // grenaj kabuğu (alttan açık)
+    const G = [[-1.0, 0.02, 0.83, 0.86], [-0.94, 0.09, 0.77, 0.905], [-0.84, 0.145, 0.69, 0.955], [-0.7, 0.185, 0.57, 0.985], [-0.55, 0.2, 0.42, 0.95], [-0.36, 0.2, 0.3, 0.86], [-0.1, 0.19, 0.24, 0.72], [0.12, 0.165, 0.24, 0.55], [0.3, 0.12, 0.26, 0.42]];
+    Y.orgu('boya', G.map(k => k[0]), z => { const [, w, a, u] = G.find(k => k[0] === z), h = u - a; return [[w * 0.5, a], [w * 0.9, a + h * 0.16], [w, a + h * 0.45], [w * 0.95, a + h * 0.74], [w * 0.6, u - h * 0.05], [0, u]]; });
+    Y.kutu2('izgara', 0.012, 0.17, 0.2, 0.2, 0.56, -0.3, 0.45, 0.03); Y.kutu2(s2 ? 'yesil' : 'beyaz', 0.012, 0.045, 0.56, 0.195, 0.4, -0.18, -0.2, -0.03); Y.kutu2('izgara', 0.012, 0.05, 0.3, 0.192, 0.72, -0.42, 0.25, 0.05);
+    Y.kutu('izgara', 0.15, 0.05, 0.05, 0, 0.805, -0.95, 0.2);
+    [1, -1].forEach(s => { Y.ekle('far', B(0.115, 0.036, 0.03), s * 0.088, 0.872, -0.925, -0.3, s * 0.62, s * 0.3); Y.ekle('izgara', B(0.13, 0.058, 0.028), s * 0.087, 0.868, -0.917, -0.3, s * 0.62, s * 0.3); });
+    Y.orgu('cam', [-0.86, -0.76, -0.64, -0.52], z => { const t = (z + 0.86) / 0.34, w = 0.09 + t * 0.075, u = 0.95 + t * 0.15; return [[w, 0.94 + t * 0.02], [w * 0.85, u - 0.03], [0, u + 0.01]]; });
+    Y.damla('boya', [[-0.46, 0.11, 0.78, 0.92], [-0.36, 0.165, 0.77, 0.99], [-0.18, 0.18, 0.76, 1.02], [0.0, 0.145, 0.76, 0.965], [0.14, 0.09, 0.76, 0.87]]);
+    Y.ekle('krom', new THREE.CylinderGeometry(0.042, 0.042, 0.02, 10), 0, 1.02, -0.22);
+    Y.damla('koyu', [[0.08, 0.1, 0.79, 0.86], [0.22, 0.14, 0.79, 0.865], [0.4, 0.13, 0.81, 0.89], [0.47, 0.1, 0.83, 0.93]]);
+    Y.damla('boya', [[0.28, 0.12, 0.72, 0.83], [0.46, 0.135, 0.79, 0.95], [0.66, 0.115, 0.87, 1.02], [0.86, 0.07, 0.94, 1.045], [0.97, 0.03, 0.985, 1.04]]);
+    Y.damla('koyu', [[0.46, 0.08, 0.93, 0.985], [0.6, 0.09, 0.96, 1.035], [0.74, 0.07, 0.99, 1.06]]);
+    Y.kutu('stop', 0.12, 0.03, 0.03, 0, 1.005, 0.965); Y.kutu('koyu', 0.03, 0.03, 0.22, 0, 0.88, 0.94, 0.75); Y.kutu2('turuncu', 0.07, 0.022, 0.03, 0.1, 0.87, 0.97);
+    Y.boru2('altin', [0.095, 0.34, -0.93], [0.095, 0.66, -0.78], 0.024); Y.boru2('altin', [0.095, 0.6, -0.81], [0.095, 0.93, -0.655], 0.031); Y.camurluk('boya', -0.92, 0.36, 0.41, 40, 150, 0.09);
+    Y.boru2('gumus', [0.1, 0.44, 0.24], [0.1, 0.37, 0.92], 0.034, 0.026); Y.boru('kirmizi', [0, 0.5, 0.36], [0, 0.76, 0.3], 0.03);
+    Y.hat('krom', [[0.05, 0.34, -0.3], [0.09, 0.25, -0.16], [0.13, 0.25, 0.2], [0.17, 0.36, 0.42]], 0.028); Y.boru('koyu', [0.175, 0.38, 0.42], [0.2, 0.62, 0.86], 0.05, 0.062, 10); Y.boru('krom', [0.2, 0.62, 0.86], [0.202, 0.64, 0.9], 0.056, 0.05, 10);
+    Y.kutu2('koyu', 0.1, 0.018, 0.05, 0.2, 0.42, 0.24); Y.boru2('koyu', [0.17, 0.96, -0.56], [0.33, 0.93, -0.53], 0.017);
+    return {jant: 'kol', binici: 'spor', plaka: [0.79, 1.0]};
+  },
+  // ⚡ Süper motor: kanatçıklar, tek ortalı far, yeşil şasi, dev egzoz
+  super_motor(Y){
+    MOTORLAR.yaris_motor(Y, true);
+    [1, -1].forEach(s => { Y.ekle('koyu', B(0.15, 0.012, 0.13), s * 0.235, 0.78, -0.74, 0.12, 0, s * -0.22); Y.ekle('koyu', B(0.13, 0.012, 0.11), s * 0.235, 0.64, -0.64, 0.12, 0, s * -0.18); Y.ekle('koyu', B(0.012, 0.15, 0.12), s * 0.3, 0.705, -0.69); });
+    Y.hat('yesil', [[0.19, 0.84, -0.42], [0.2, 0.66, -0.12], [0.17, 0.5, 0.22]], 0.02); Y.hat('yesil', [[-0.19, 0.84, -0.42], [-0.2, 0.66, -0.12], [-0.17, 0.5, 0.22]], 0.02);
+    Y.boru('gumus', [-0.175, 0.38, 0.42], [-0.2, 0.62, 0.86], 0.05, 0.062, 10); Y.kutu('far', 0.07, 0.03, 0.02, 0, 0.842, -0.982, -0.3);
+    return {jant: 'kol', binici: 'spor', plaka: [0.79, 1.0]};
+  },
+  // 🛵 Klasik İtalyan scooter: göğüs kalkanı, yuvarlak far, tombul arka
+  scooter(Y, kurye){
+    const kr = i => [[0.12, 0.33, -0.44], [0.2, 0.4, -0.54], [0.235, 0.56, -0.6], [0.225, 0.74, -0.64], [0.16, 0.88, -0.66], [0.07, 0.95, -0.655]][i];
+    Y.orgu('boya', [0, 1, 2, 3, 4, 5], i => { const [w, y, z] = kr(i); return [[w * 0.98, y, z + 0.085], [w, y, z + 0.055], [w * 0.62, y, z + 0.005], [0, y, z - 0.03]]; });
+    Y.orgu('krem', [0, 1, 2, 3, 4, 5], i => { const [w, y, z] = kr(i); return [[w * 0.97, y, z + 0.08], [w * 0.6, y, z + 0.05], [0, y, z + 0.04]]; });
+    Y.kutu('krom', 0.045, 0.34, 0.02, 0, 0.64, -0.66, 0.16); Y.kutu('izgara', 0.022, 0.24, 0.025, 0, 0.64, -0.665, 0.16);
+    Y.damla('boya', [[-0.5, 0.14, 0.3, 0.37], [-0.3, 0.2, 0.29, 0.36], [0.08, 0.2, 0.29, 0.36], [0.2, 0.17, 0.3, 0.42]]); [-0.13, -0.05, 0.05, 0.13].forEach(x => Y.kutu('koyu', 0.022, 0.012, 0.42, x, 0.365, -0.18)); Y.kutu2('krom', 0.012, 0.03, 0.6, 0.203, 0.33, -0.16);
+    Y.damla('boya', [[0.12, 0.1, 0.36, 0.72], [0.24, 0.16, 0.36, 0.77], [0.44, 0.22, 0.4, 0.78], [0.68, 0.225, 0.43, 0.77], [0.88, 0.19, 0.48, 0.745], [1.0, 0.12, 0.53, 0.7]], 0.6);
+    Y.kutu2('krom', 0.012, 0.016, 0.42, 0.224, 0.61, 0.56); [0.5, 0.56, 0.62].forEach(z => Y.kutu2('izgara', 0.012, 0.075, 0.018, 0.224, 0.54, z, 0.3));
+    Y.damla(kurye ? 'koyu' : 'kahve', [[0.1, 0.11, 0.75, 0.81], [0.24, 0.155, 0.76, 0.855], [0.46, 0.165, 0.77, 0.845], [0.56, 0.165, 0.77, 0.87], [0.76, 0.15, 0.76, 0.87], [0.86, 0.09, 0.74, 0.81]]);
+    Y.kure('boya', 0.115, 0.095, 0.12, 0, 0.99, -0.62); Y.disk('krom', 0.082, 0.05, 0, 0.99, -0.715); Y.disk('far', 0.068, 0.056, 0, 0.99, -0.717);
+    Y.camurluk('boya', -0.92, 0.36, 0.425, -5, 165, 0.115, 0.14); Y.boru('gumus', [0.1, 0.38, -0.92], [0.05, 0.75, -0.68], 0.026); Y.boru('gumus', [-0.1, 0.38, -0.92], [-0.05, 0.75, -0.68], 0.026);
+    Y.kutu2('turuncu', 0.045, 0.045, 0.02, 0.16, 0.8, -0.65); Y.kutu('stop', 0.14, 0.055, 0.03, 0, 0.665, 1.015); Y.kutu2('turuncu', 0.04, 0.04, 0.03, 0.12, 0.665, 0.985);
+    Y.kutu('koyu', 0.14, 0.16, 0.34, -0.12, 0.38, 0.72); Y.boru('krom', [0.13, 0.32, 0.4], [0.16, 0.36, 0.66], 0.022); Y.boru('koyu', [0.16, 0.36, 0.62], [0.17, 0.4, 1.02], 0.055, 0.06, 10);
+    Y.hat('krom', [[0.16, 0.78, 0.8], [0.13, 0.86, 1.0], [-0.13, 0.86, 1.0], [-0.16, 0.78, 0.8]], 0.011); Y.boru2('krom', [0.06, 0.2, 0.0], [0.13, 0.06, 0.06], 0.013);
+    if(kurye){ // paket servis kutusu
+      Y.kutu('koyu', 0.36, 0.03, 0.42, 0, 0.885, 0.78); Y.kutu('turuncu', 0.5, 0.42, 0.46, 0, 1.11, 0.8); Y.kutu('koyu', 0.52, 0.045, 0.48, 0, 1.33, 0.8); Y.kutu('beyaz', 0.505, 0.05, 0.465, 0, 1.0, 0.8);
+      Y.kutu2('koyu', 0.03, 0.42, 0.03, 0.245, 1.11, 1.02); Y.disk('sari', 0.1, 0.014, 0, 1.16, 1.03); Y.disk('kirmizi', 0.05, 0.02, 0, 1.16, 1.032); Y.orgu('cam', [0, 1, 2], i => [[0.17 - i * 0.02, 1.03 + i * 0.13, -0.64 + i * 0.05], [0.1, 1.03 + i * 0.13, -0.69 + i * 0.05], [0, 1.03 + i * 0.13, -0.7 + i * 0.05]]);
+    }
+    return {jant: 'kol', binici: 'dik', plaka: [0.52, 1.045]};
+  },
+  kurye_motor(Y){ return MOTORLAR.scooter(Y, true); },
+  // 🏍️ Chopper: V motor, damla depo, uzun çatal, çift egzoz, geniş çamurluk
+  chopper_motor(Y){
+    Y.kutu('koyu', 0.24, 0.17, 0.44, 0, 0.36, 0.0); Y.diskX('krom', 0.115, 0.3, 0, 0.37, 0.12); Y.diskX('krom', 0.08, 0.31, 0, 0.37, -0.12); Y.diskX('koyu', 0.05, 0.325, 0, 0.37, 0.12);
+    [[-0.42, -0.1], [0.42, 0.1]].forEach(([a, z]) => { // V silindirler
+      const s = Math.sin(a), c = Math.cos(a); Y.boru('koyu', [0, 0.42, z], [0, 0.42 + c * 0.27, z + s * 0.27], 0.075, 0.075, 10);
+      for(let i = 0; i < 6; i++){ const t = 0.08 + i * 0.033; Y.ekle('krom', new THREE.CylinderGeometry(0.1, 0.1, 0.012, 12), 0, 0.42 + c * t, z + s * t, a); }
+      Y.ekle('krom', new THREE.CylinderGeometry(0.075, 0.095, 0.05, 10), 0, 0.42 + c * 0.29, z + s * 0.29, a);
+    });
+    Y.diskX('krom', 0.075, 0.06, 0.12, 0.6, 0.0);
+    Y.damla('boya', [[-0.5, 0.06, 0.83, 0.92], [-0.4, 0.13, 0.8, 0.98], [-0.24, 0.175, 0.78, 1.0], [-0.04, 0.14, 0.78, 0.95], [0.12, 0.07, 0.78, 0.86], [0.18, 0.02, 0.79, 0.82]]);
+    Y.ekle('krom', new THREE.CylinderGeometry(0.04, 0.04, 0.025, 10), 0.05, 1.0, -0.26); Y.kutu('krom', 0.045, 0.014, 0.46, 0, 0.985, -0.17, 0.1); Y.kutu2('turuncu', 0.01, 0.022, 0.3, 0.166, 0.9, -0.22);
+    Y.damla('kahve', [[0.08, 0.09, 0.7, 0.8], [0.22, 0.165, 0.68, 0.76], [0.42, 0.18, 0.68, 0.77], [0.5, 0.13, 0.72, 0.87], [0.7, 0.11, 0.78, 0.885], [0.8, 0.08, 0.78, 0.86]]);
+    Y.camurluk('boya', 0.92, 0.36, 0.46, -12, 128, 0.135, 0.09); Y.camurluk('boya', -0.92, 0.36, 0.42, 20, 140, 0.1, 0.08);
+    Y.boru2('krom', [0.115, 0.34, -0.95], [0.115, 0.98, -0.58], 0.026); Y.boru2('krom', [0.115, 0.7, -0.74], [0.115, 1.0, -0.57], 0.037); Y.kutu('krom', 0.27, 0.035, 0.09, 0, 0.93, -0.61, -0.52); Y.kutu('krom', 0.27, 0.035, 0.09, 0, 0.74, -0.72, -0.52);
+    Y.kure('krom', 0.105, 0.105, 0.11, 0, 0.84, -0.79); Y.disk('far', 0.088, 0.03, 0, 0.84, -0.89); Y.disk('krom', 0.098, 0.02, 0, 0.84, -0.882); Y.kutu2('turuncu', 0.05, 0.05, 0.05, 0.18, 0.82, -0.72);
+    Y.hat('koyu', [[0, 0.86, -0.5], [0, 0.5, -0.36], [0, 0.28, -0.16], [0, 0.28, 0.3], [0, 0.62, 0.42]], 0.026); Y.boru('koyu', [0, 0.8, -0.44], [0, 0.66, 0.4], 0.024);
+    Y.boru2('koyu', [0.12, 0.4, 0.3], [0.12, 0.36, 0.92], 0.03); Y.boru2('krom', [0.145, 0.4, 0.86], [0.145, 0.7, 0.56], 0.028);
+    Y.hat('krom', [[0.09, 0.62, -0.22], [0.16, 0.48, -0.3], [0.2, 0.3, -0.12], [0.2, 0.27, 0.3]], 0.03); Y.boru('krom', [0.2, 0.27, 0.28], [0.2, 0.29, 1.1], 0.044, 0.05, 10); Y.hat('krom', [[0.1, 0.6, 0.18], [0.18, 0.45, 0.22], [0.2, 0.39, 0.36]], 0.03); Y.boru('krom', [0.2, 0.39, 0.34], [0.2, 0.4, 1.02], 0.044, 0.05, 10);
+    Y.hat('krom', [[0.12, 0.72, 0.68], [0.12, 1.14, 0.86], [0.06, 1.22, 0.89], [-0.06, 1.22, 0.89], [-0.12, 1.14, 0.86], [-0.12, 0.72, 0.68]], 0.014); Y.kutu('kahve', 0.2, 0.15, 0.05, 0, 1.08, 0.82, -0.4);
+    Y.hat('krom', [[0.05, 0.95, -0.55], [0.12, 1.1, -0.56], [0.3, 1.09, -0.5], [0.4, 1.04, -0.42]], 0.015); Y.hat('krom', [[-0.05, 0.95, -0.55], [-0.12, 1.1, -0.56], [-0.3, 1.09, -0.5], [-0.4, 1.04, -0.42]], 0.015);
+    Y.boru('krom', [0.12, 0.3, -0.36], [0.27, 0.3, -0.36], 0.02); Y.boru('krom', [-0.12, 0.3, -0.36], [-0.27, 0.3, -0.36], 0.02); Y.kutu('stop', 0.1, 0.06, 0.05, 0, 0.72, 1.24); Y.damla('kahve', [[0.62, 0.2, 0.42, 0.66], [0.64, 0.22, 0.4, 0.68], [0.9, 0.22, 0.42, 0.67], [0.92, 0.2, 0.44, 0.65]]);
+    return {jant: 'tel', jantM: 'krom', binici: 'dik', plaka: [0.6, 1.36]};
+  },
+  // 🏍️ Dağ motoru: yüksek gaga çamurluk, ince uzun sele, tırtıklı lastik, el korumaları
+  cross_motor(Y){
+    Y.motorBlok('gumus', 0.47, 0.02); Y.hat('turuncu', [[0, 0.9, -0.52], [0, 0.56, -0.34], [0, 0.34, -0.18], [0, 0.32, 0.26], [0, 0.74, 0.3]], 0.026); Y.kutu('koyu', 0.2, 0.02, 0.34, 0, 0.31, 0.0);
+    Y.damla('boya', [[-0.4, 0.09, 0.78, 0.9], [-0.3, 0.135, 0.74, 0.95], [-0.12, 0.125, 0.74, 0.95], [0.04, 0.09, 0.76, 0.91]]);
+    [1, -1].forEach(s => { const t = p => [s * p[0], p[1], p[2]]; Y.dort('boya', t([0.13, 0.93, -0.18]), t([0.17, 0.88, -0.5]), t([0.185, 0.62, -0.44]), t([0.15, 0.68, -0.12])); Y.dort('koyu', t([0.168, 0.8, -0.42]), t([0.182, 0.73, -0.46]), t([0.176, 0.68, -0.26]), t([0.16, 0.76, -0.22])); Y.dort('beyaz', t([0.115, 0.9, 0.28]), t([0.12, 0.93, 0.68]), t([0.13, 0.72, 0.6]), t([0.13, 0.66, 0.3])); Y.dort('koyu', t([0.13, 0.86, 0.4]), t([0.132, 0.875, 0.58]), t([0.137, 0.79, 0.55]), t([0.137, 0.77, 0.4])); });
+    Y.damla('koyu', [[-0.2, 0.06, 0.9, 0.96], [0.0, 0.085, 0.88, 0.955], [0.3, 0.1, 0.88, 0.95], [0.6, 0.09, 0.91, 0.99], [0.72, 0.06, 0.94, 0.985]]);
+    Y.orgu('boya', [0.5, 0.7, 0.9, 1.1], z => { const t = (z - 0.5) / 0.6; return [[0.09 - t * 0.02, 0.86 + t * 0.13], [0.06, 0.895 + t * 0.13], [0, 0.9 + t * 0.13]]; });
+    Y.orgu('boya', [-1.42, -1.25, -1.0, -0.78, -0.6], z => { const t = (z + 1.42) / 0.82, w = 0.045 + Math.sin(t * 2.4) * 0.055, y = 0.79 + Math.sin(t * Math.PI) * 0.05 + t * 0.01; return [[w, y - 0.025], [w * 0.75, y], [0, y + 0.012]]; });
+    Y.orgu('beyaz', [0, 1, 2], i => { const w = [0.075, 0.1, 0.085][i], y = [0.84, 0.95, 1.07][i], z = [-0.76, -0.74, -0.67][i]; return [[w, y, z + 0.05], [w * 0.7, y, z], [0, y, z - 0.015]]; }); Y.kutu('far', 0.1, 0.055, 0.03, 0, 0.92, -0.765, -0.1);
+    Y.boru2('altin', [0.095, 0.34, -0.93], [0.095, 0.7, -0.76], 0.024); Y.boru2('koyu', [0.095, 0.62, -0.8], [0.095, 0.99, -0.62], 0.032); Y.boru2('gumus', [0.09, 0.46, 0.24], [0.1, 0.37, 0.92], 0.032, 0.026); Y.boru('turuncu', [0, 0.5, 0.34], [0, 0.82, 0.24], 0.034);
+    Y.hat('krom', [[0.05, 0.62, -0.18], [0.12, 0.46, -0.3], [0.15, 0.42, -0.05], [0.14, 0.62, 0.26]], 0.026); Y.boru('gumus', [0.15, 0.64, 0.28], [0.17, 0.84, 0.8], 0.045, 0.055, 10); Y.boru('koyu', [0.17, 0.84, 0.8], [0.172, 0.86, 0.84], 0.05, 0.045, 10);
+    Y.kutu('stop', 0.1, 0.03, 0.03, 0, 0.985, 1.09); Y.kutu2('koyu', 0.1, 0.02, 0.06, 0.18, 0.38, 0.16);
+    return {jant: 'tel', jantM: 'koyu', binici: 'dik', plaka: [0.84, 1.03]};
+  }
+};
+function motoModeli(modelId){
+  const ad = MOTORLAR[modelId] ? modelId : 'yaris_motor';
+  if(MOTO_CACHE[ad]) return MOTO_CACHE[ad];
+  const Y = motoYapici(), bilgi = MOTORLAR[ad](Y), geo = {};
+  Object.keys(Y.parca).forEach(k => { geo[k] = yumusakGeo(Y.parca[k]); });
+  if(geo.boya) parlat(geo.boya);
+  return MOTO_CACHE[ad] = {geo, bilgi};
+}
+// tulumlu ve kasklı sürücü; spor motorda öne yatık, diğerlerinde dik oturur
+function biniciGeo(renk, tur){
+  const key = 'binici|' + renk + '|' + tur;
+  if(INSAN_CACHE[key]) return INSAN_CACHE[key];
+  const K = karma(), sp = tur === 'spor', tul = 0x171b22, tul2 = 0x2a303a, B0 = sp ? [0.93, 0.3] : [0.88, 0.26], O = sp ? [1.3, -0.04] : [1.38, 0.2], EL = sp ? [0.3, 0.955, -0.5] : [0.34, 1.03, -0.45], n = 6;
+  const G = []; // gövde: kalçadan omuza
+  [[0, 0.15, 0.12], [0.15, 0.165, 0.13], [0.45, 0.165, 0.12], [0.75, 0.205, 0.13], [0.95, 0.2, 0.11], [1.06, 0.1, 0.08]].forEach(([t, rx, rz]) => {
+    const r = [], y = B0[0] + (O[0] - B0[0]) * t, z = B0[1] + (O[1] - B0[1]) * t + (sp ? Math.sin(t * Math.PI) * 0.05 : 0), e = Math.atan2(B0[1] - O[1], O[0] - B0[0]);
+    for(let i = 0; i < 10; i++){ const a = i / 10 * TAU, d = Math.sin(a) * rz; r.push([Math.cos(a) * rx, y + d * Math.sin(e), z + d * Math.cos(e)]); }
+    G.push(r);
+  });
+  K.izgara(G, [tul, tul, renk, tul], true);
+  [1, -1].forEach(s => {
+    const kal = [s * 0.1, B0[0] - 0.02, B0[1]], diz = sp ? [s * 0.235, 0.74, -0.1] : [s * 0.23, 0.72, -0.16], ayak = sp ? [s * 0.2, 0.46, 0.3] : [s * 0.21, 0.4, -0.02], om = [s * 0.19, O[0] - 0.01, O[1]], dir = [s * (sp ? 0.31 : 0.33), (O[0] + EL[1]) / 2 - 0.05, (O[1] + EL[2]) / 2 + 0.06], el = [s * EL[0], EL[1], EL[2]];
+    K.uzuv(tul, kal, diz, 0.095, 0.07); K.uzuv(tul2, diz, ayak, 0.07, 0.05); K.kure(renk, 0.055, 0.06, 0.05, diz[0] + s * 0.012, diz[1] + 0.012, diz[2] - 0.035);
+    K.ekle(0x0b0d11, B(0.09, 0.075, 0.24), ayak[0], ayak[1] - 0.035, ayak[2] - 0.05); K.kure(tul, 0.085, 0.085, 0.085, ...om); K.uzuv(tul, om, dir, 0.072, 0.056); K.uzuv(renk, dir, el, 0.056, 0.044); K.kure(0x0b0d11, 0.05, 0.045, 0.055, ...el);
+  });
+  const kx = O[0] + (sp ? 0.17 : 0.2), kz = O[1] - (sp ? 0.12 : 0.02); // kask, ön taraf -z
+  K.uzuv(tul, [0, O[0] + 0.02, O[1]], [0, kx - 0.05, kz + 0.02], 0.07, 0.065);
+  K.kure(renk, 0.148, 0.162, 0.178, 0, kx, kz, 12, 9); K.ekle(renk, B(0.17, 0.085, 0.1), 0, kx - 0.09, kz - 0.115, 0.15);
+  const V = []; [-0.03, 0.02, 0.065, 0.09].forEach((y, j) => { const r = []; for(let i = 0; i <= 8; i++){ const a = Math.PI + 0.4 + (Math.PI - 0.8) * i / 8, k = j % 3 ? 1.045 : 1.0, q = Math.sqrt(Math.max(0, 1 - y * y / 0.0262)); r.push([Math.cos(a) * 0.15 * k * q, kx + y, kz + Math.sin(a) * 0.182 * k * q]); } V.push(r); });
+  K.izgara(V, [0x0c1622], false); K.ekle(0xf8fafc, B(0.035, 0.012, 0.24), 0, kx + 0.156, kz + 0.02);
+  if(sp) K.kure(tul2, 0.07, 0.1, 0.08, 0, O[0] - 0.02, O[1] + 0.11, 8, 6); // tulum kamburu
+  return INSAN_CACHE[key] = K.bitir();
+}
+function gercekMotor(g, renk, modelId){
+  const {geo, bilgi: a} = motoModeli(modelId);
+  const mal = {boya: aracBoyasi(renk), cam: ARAC_CAM, koyu: M(0x1b1f27), izgara: DARK_GRILLE_M, krom: CHROME_M, gumus: M(0x8d96a3), altin: GOLD_FORK_M, far: HEAD_M, stop: TAIL_M, turuncu: M(0xf97316), kirmizi: M(0xdc2626), yesil: M(0x4ade80), beyaz: M(0xf1f5f9), krem: M(0xf3ead6), kahve: M(0x5b3217), sari: TAXI_M};
+  Object.keys(geo).forEach(k => { const m = new THREE.Mesh(geo[k], mal[k]); if(k === 'far' || k === 'stop') m.name = k; g.add(m); });
+  if(a.plaka) addTo(g, GEO.plate, PLATE_M, 0, a.plaka[0], a.plaka[1]).scale.set(0.6, 1, 1);
+  const j = motoJant(a.jant), jm = a.jantM ? mal[a.jantM] : modelId === 'scooter' || modelId === 'kurye_motor' ? mal.gumus : GOLD_FORK_M;
+  [0.92, -0.92].forEach(z => {
+    const w = addTo(g, j.lastik, TIRE_M, 0, 0.36, z);
+    w.name = 'wheel'; if(z < 0) w.scale.x = 0.82;
+    addTo(w, j.jant, jm, 0, 0, 0); addTo(w, j.fren, CHROME_M, 0, 0, 0); if(j.tel) addTo(w, j.tel, CHROME_M, 0, 0, 0);
+  });
+  addTo(g, biniciGeo(renk, a.binici), KARMA_M, 0, 0, 0).name = 'motoRider';
+}
+yap.motor = (id, renk) => { const g = new THREE.Group(); gercekMotor(g, renk, id); return g; };
+yap.heli = () => {
+const heliMesh = new THREE.Group();
+const heliSkidMat = M(0x334155);
+const heliBodyMat = M(0x0284c7);
+const heliWhiteMat = M(0xf8fafc);
+const heliGoldMat = M(0xfacc15);
+const heliDarkMat = M(0x111827);
+const heliGlassMat = M(0x7dd3fc);
+// 1) Kavisli Boru İniş Kızakları (Landing Skids) ve Eğimli Destek Dikmeleri
+[-0.95, 0.95].forEach(sx => {
+  const skidTube = addTo(heliMesh, new THREE.CylinderGeometry(0.055, 0.055, 3.6, 8), heliSkidMat, sx, 0.08, 0.15);
+  skidTube.rotation.x = Math.PI / 2;
+  const skidTip = addTo(heliMesh, new THREE.CylinderGeometry(0.05, 0.055, 0.48, 8), heliSkidMat, sx, 0.19, 2.08);
+  skidTip.rotation.x = Math.PI / 2 - 0.52;
+  [-0.85, 0.85].forEach(sz => {
+    const strut = addTo(heliMesh, new THREE.CylinderGeometry(0.045, 0.045, 0.68, 6), heliSkidMat, sx * 0.78, 0.36, sz);
+    strut.rotation.z = sx > 0 ? 0.38 : -0.38;
+  });
+  // Biniş basamağı
+  addTo(heliMesh, B(0.18, 0.03, 0.95), heliDarkMat, sx * 0.92, 0.32, 0.25);
+});
+// 2) Aerodinamik Gözyaşı Damlası Gövde & Yuvarlak Burunlu Cam Kokpit (Bubble Canopy)
+const heliCabin = addTo(heliMesh, new THREE.SphereGeometry(1.0, 12, 10), heliBodyMat, 0, 1.08, 0.15);
+heliCabin.scale.set(0.95, 0.76, 1.65);
+const heliBelly = addTo(heliMesh, new THREE.SphereGeometry(0.96, 12, 8), heliWhiteMat, 0, 0.82, 0.20);
+heliBelly.scale.set(0.88, 0.42, 1.55);
+// Yuvarlak bombeli ön kokpit camı ve yan pencereler
+const heliCanopy = addTo(heliMesh, new THREE.SphereGeometry(0.92, 12, 10), heliGlassMat, 0, 1.15, 0.82);
+heliCanopy.scale.set(0.88, 0.68, 1.15);
+// Kokpit cam çerçeve direkleri ve yan kapı pencereleri
+addTo(heliMesh, B(0.05, 0.68, 0.85), heliDarkMat, 0, 1.24, 1.48).rotation.x = 0.55;
+[-0.89, 0.89].forEach(wx => {
+  addTo(heliMesh, B(0.06, 0.44, 0.72), heliGlassMat, wx, 1.16, 0.25);
+  addTo(heliMesh, B(0.06, 0.40, 0.58), heliGlassMat, wx * 0.94, 1.16, -0.52);
+  addTo(heliMesh, B(0.07, 0.12, 2.55), heliGoldMat, wx * 0.96, 0.90, 0.10); // Yan altın-beyaz yarış şeridi
+});
+// 3) Üst Türbin Motor Yatağı ve Çift Egzoz Çıkışı
+const heliEnginePod = addTo(heliMesh, new THREE.CylinderGeometry(0.36, 0.44, 1.85, 10), heliWhiteMat, 0, 1.72, -0.25);
+heliEnginePod.rotation.x = Math.PI / 2;
+addTo(heliMesh, new THREE.CylinderGeometry(0.28, 0.34, 0.35, 8), heliDarkMat, 0, 1.72, 0.68).rotation.x = Math.PI / 2; // Ön hava girişi
+[-0.18, 0.18].forEach(ex => {
+  const exh = addTo(heliMesh, new THREE.CylinderGeometry(0.11, 0.13, 0.36, 8), M(0x475569), ex, 1.74, -1.22);
+  exh.rotation.x = Math.PI / 2 + 0.18;
+});
+// 4) İnce Uzun Konik Kuyruk Borusu (Tail Boom), Yatay Dengeleyici ve Eğimli Kuyruk Dikmesi (Fin)
+const heliTailBoom = addTo(heliMesh, new THREE.CylinderGeometry(0.11, 0.32, 3.85, 10), heliBodyMat, 0, 1.26, -2.75);
+heliTailBoom.rotation.x = Math.PI / 2 - 0.04;
+addTo(heliMesh, B(1.45, 0.05, 0.34), heliGoldMat, 0, 1.28, -3.35); // Yatay dengeleyici kanatçıklar (Horizontal Stabilizer)
+[-0.72, 0.72].forEach(fx => {
+  addTo(heliMesh, B(0.04, 0.28, 0.36), heliBodyMat, fx, 1.32, -3.35);
+});
+const heliTailFin = addTo(heliMesh, B(0.10, 1.25, 0.58), heliBodyMat, 0, 1.65, -4.48); // Kuyruk dikey kanadı (Vertical Fin)
+heliTailFin.rotation.x = -0.28;
+const heliFinTip = addTo(heliMesh, B(0.11, 0.35, 0.42), heliGoldMat, 0, 2.22, -4.64);
+heliFinTip.rotation.x = -0.28;
+// 5) Ana Rotor Göbeği (Swashplate) ve 4 Kanatlı Dönen Ana Pervane (heliMainRotor)
+addTo(heliMesh, new THREE.CylinderGeometry(0.10, 0.14, 0.46, 8), heliSkidMat, 0, 2.10, 0.05);
+addTo(heliMesh, new THREE.CylinderGeometry(0.22, 0.22, 0.08, 8), heliDarkMat, 0, 2.02, 0.05);
+const heliMainRotor = new THREE.Group();
+heliMainRotor.position.set(0, 2.32, 0.05);
+addTo(heliMainRotor, new THREE.CylinderGeometry(0.20, 0.24, 0.14, 8), heliDarkMat, 0, 0, 0);
+addTo(heliMainRotor, new THREE.CylinderGeometry(0.10, 0.14, 0.10, 8), heliGoldMat, 0, 0.10, 0);
+// Ana pervane kanatları + sarı güvenlik uçları
+addTo(heliMainRotor, B(7.8, 0.035, 0.26), heliDarkMat, 0, 0.02, 0);
+addTo(heliMainRotor, B(0.26, 0.035, 7.8), heliDarkMat, 0, 0.02, 0);
+[-3.75, 3.75].forEach(tip => {
+  addTo(heliMainRotor, B(0.32, 0.04, 0.27), heliGoldMat, tip, 0.02, 0);
+  addTo(heliMainRotor, B(0.27, 0.04, 0.32), heliGoldMat, 0, 0.02, tip);
+});
+heliMesh.add(heliMainRotor);
+// 6) Arka Kuyruk Pervanesi (heliTailRotor) ve Kuyruk Rotor Göbeği
+addTo(heliMesh, new THREE.CylinderGeometry(0.08, 0.08, 0.24, 8), heliSkidMat, 0.12, 1.78, -4.55).rotation.z = Math.PI / 2;
+const heliTailRotor = new THREE.Group();
+heliTailRotor.position.set(0.22, 1.78, -4.55);
+addTo(heliTailRotor, new THREE.CylinderGeometry(0.09, 0.09, 0.08, 8), heliGoldMat, 0, 0, 0).rotation.z = Math.PI / 2;
+addTo(heliTailRotor, B(0.03, 1.45, 0.14), heliDarkMat, 0, 0, 0);
+addTo(heliTailRotor, B(0.03, 0.14, 1.45), heliDarkMat, 0, 0, 0);
+[-0.66, 0.66].forEach(tt => {
+  addTo(heliTailRotor, B(0.035, 0.16, 0.15), M(0xef4444), 0, tt, 0);
+  addTo(heliTailRotor, B(0.035, 0.15, 0.16), M(0xef4444), 0, 0, tt);
+});
+heliMesh.add(heliTailRotor);
+// Gece uçuş seyrüsefer ışıkları (Kırmızı sol, Yeşil sağ, Beyaz kuyruk) + Burun Altı Güçlü Projektör Spot Işığı (Searchlight)
+addTo(heliMesh, B(0.12, 0.12, 0.12), new THREE.MeshBasicMaterial({color: 0xef4444, fog: false}), -0.95, 0.88, 0.65);
+addTo(heliMesh, B(0.12, 0.12, 0.12), new THREE.MeshBasicMaterial({color: 0x22c55e, fog: false}), 0.95, 0.88, 0.65);
+addTo(heliMesh, B(0.12, 0.12, 0.12), new THREE.MeshBasicMaterial({color: 0xffffff, fog: false}), 0, 2.32, -4.72);
+// Burun altı projektör lambası, ışık hüzmesi konisi ve yerdeki aydınlatma halkası
+return {govde: heliMesh, pervane: heliMainRotor, kuyruk: heliTailRotor};
+};
+yap.tekne = () => {
+const boatMesh = new THREE.Group();
+const boatHullMat = M(0xf8fafc), boatStripeMat = M(0x0284c7), boatGoldMat = M(0xfacc15), boatDeckMat = M(0xb45309), boatDarkMat = M(0x1e293b), boatChromeMat = M(0xcbd5e1), boatGlassMat = M(0x7dd3fc);
+// 1) Derin V-Omurga Alt Gövde (Keel) ve Çok Kademeli Aerodinamik Yan Gövde (+Z ileri yön)
+addTo(boatMesh, B(1.85, 0.28, 4.1), M(0x0f172a), 0, 0.14, -0.2); // Su altı koyu omurga
+addTo(boatMesh, B(2.26, 0.56, 3.85), boatHullMat, 0, 0.44, -0.25); // Ana beyaz gövde
+// Kademeli sivri burun (Bow) ve burun altı V-kesiti
+const boatBow = addTo(boatMesh, new THREE.ConeGeometry(1.18, 2.35, 4), boatHullMat, 0, 0.46, 2.50);
+boatBow.rotation.x = Math.PI / 2;
+boatBow.rotation.y = Math.PI / 4;
+const boatBowKeel = addTo(boatMesh, new THREE.ConeGeometry(0.95, 2.1, 4), M(0x0f172a), 0, 0.22, 2.35);
+boatBowKeel.rotation.x = Math.PI / 2;
+boatBowKeel.rotation.y = Math.PI / 4;
+// Yan mavi & altın yarış şeritleri + siyah kauçuk usturmaça (Rub Rail)
+addTo(boatMesh, B(2.32, 0.14, 3.80), boatStripeMat, 0, 0.52, -0.25);
+addTo(boatMesh, B(2.34, 0.05, 3.82), boatGoldMat, 0, 0.42, -0.25);
+addTo(boatMesh, B(2.35, 0.06, 3.88), boatDarkMat, 0, 0.68, -0.25);
+// 2) Çizgili Tik Ağacı Güverte (Teak Deck), Ön Güneşlenme Minderi ve Küpeşte Korkulukları
+addTo(boatMesh, B(2.04, 0.08, 3.65), boatDeckMat, 0, 0.70, -0.25);
+[-0.6, -0.2, 0.2, 0.6].forEach(tx => {
+  addTo(boatMesh, B(0.03, 0.085, 3.60), M(0x78350f), tx, 0.702, -0.25); // Tik ağacı çizgileri
+});
+// Ön burun güneşlenme yatağı (Sunpad) ve krom burun korkulukları (Bow Rails)
+addTo(boatMesh, B(1.45, 0.14, 1.35), M(0xffffff), 0, 0.76, 1.55);
+[-0.88, 0.88].forEach(rx => {
+  const rail = addTo(boatMesh, new THREE.CylinderGeometry(0.025, 0.025, 2.2, 6), boatChromeMat, rx, 0.90, 1.35);
+  rail.rotation.x = Math.PI / 2;
+  rail.rotation.z = rx > 0 ? 0.22 : -0.22;
+  addTo(boatMesh, new THREE.CylinderGeometry(0.022, 0.022, 0.22, 6), boatChromeMat, rx, 0.80, 0.55);
+  addTo(boatMesh, new THREE.CylinderGeometry(0.022, 0.022, 0.22, 6), boatChromeMat, rx * 0.72, 0.80, 2.15);
+  // Yanlarda asılı silindirik usturmaça balonları (Fenders)
+  addTo(boatMesh, new THREE.CylinderGeometry(0.10, 0.10, 0.42, 8), boatStripeMat, rx * 1.34, 0.42, -0.35);
+  addTo(boatMesh, new THREE.CylinderGeometry(0.10, 0.10, 0.42, 8), boatStripeMat, rx * 1.34, 0.42, -1.35);
+});
+// 3) Panoramik Eğimli Ön ve Yan Rüzgâr Camları (Wrap-around Windshield) + Krom Çerçeve
+const boatGlassF = addTo(boatMesh, B(1.88, 0.52, 0.06), boatGlassMat, 0, 0.96, 0.72);
+boatGlassF.rotation.x = -0.48;
+addTo(boatMesh, B(1.92, 0.05, 0.08), boatChromeMat, 0, 1.18, 0.60); // Üst krom çerçeve
+[-0.92, 0.92].forEach(gx => {
+  const sideG = addTo(boatMesh, B(0.06, 0.44, 0.82), boatGlassMat, gx, 0.92, 0.28);
+  sideG.rotation.z = gx > 0 ? 0.12 : -0.12;
+});
+// 4) Kaptan Kokpiti, Gösterge Paneli, Krom Dümen ve Gaz Kolu
+addTo(boatMesh, B(0.78, 0.56, 0.52), boatDarkMat, 0.44, 0.88, 0.32); // Kaptan konsolu
+addTo(boatMesh, B(0.62, 0.22, 0.06), new THREE.MeshBasicMaterial({color: 0x38bdf8}), 0.44, 1.06, 0.06); // Dijital deniz radarı ekranı
+addTo(boatMesh, new THREE.CylinderGeometry(0.20, 0.20, 0.05, 10).rotateX(Math.PI / 3), boatChromeMat, 0.44, 1.06, -0.02); // Krom yat dümeni
+addTo(boatMesh, B(0.08, 0.22, 0.08), M(0xef4444), 0.82, 1.04, 0.18).rotation.x = 0.35; // Kırmızı gaz kolu (Throttle)
+// 5) Lüks Kapitone Deri Koltuklar (2 Ön Kaptan Koltuğu + Arka U-Oturma Grubu ve Masa)
+[-0.48, 0.48].forEach(sx => {
+  addTo(boatMesh, B(0.62, 0.34, 0.56), M(0xffffff), sx, 0.86, -0.42); // Ön koltuk oturak
+  addTo(boatMesh, B(0.62, 0.52, 0.16), M(0xf1f5f9), sx, 1.10, -0.64); // Ön koltuk sırtlık
+  addTo(boatMesh, B(0.58, 0.14, 0.14), boatStripeMat, sx, 1.38, -0.64); // Mavi başlık
+});
+// Arka VIP U-koltuk ve güneşlenme minderleri
+addTo(boatMesh, B(1.88, 0.34, 0.65), M(0xffffff), 0, 0.86, -1.62);
+addTo(boatMesh, B(1.88, 0.48, 0.18), boatStripeMat, 0, 1.08, -1.90);
+[-0.78, 0.78].forEach(ux => {
+  addTo(boatMesh, B(0.36, 0.34, 0.75), M(0xffffff), ux, 0.86, -1.15);
+});
+// 6) Sportif Radar Kemeri (Roll Bar / Bimini T-Top), Seyrüsefer Işıkları ve Türk Bayrağı
+[-0.96, 0.96].forEach(ax => {
+  const arch = addTo(boatMesh, B(0.10, 1.35, 0.28), boatHullMat, ax, 1.32, -0.95);
+  arch.rotation.x = -0.22;
+});
+addTo(boatMesh, B(2.04, 0.12, 0.42), boatHullMat, 0, 1.96, -1.10); // Üst radar köprüsü
+addTo(boatMesh, new THREE.CylinderGeometry(0.28, 0.32, 0.14, 10), boatHullMat, 0, 2.08, -1.10); // Garmin Deniz Radarı kubbesi
+addTo(boatMesh, B(0.12, 0.12, 0.12), new THREE.MeshBasicMaterial({color: 0xef4444}), -1.02, 1.96, -1.10); // İskele kırmızı fener
+addTo(boatMesh, B(0.12, 0.12, 0.12), new THREE.MeshBasicMaterial({color: 0x22c55e}), 1.02, 1.96, -1.10);  // Sancak yeşil fener
+// Kıç yüzme platformu (Swim Platform), katlanır deniz merdiveni ve Çift V8 Dıştan Takma Motor (Twin Outboard Engines)
+addTo(boatMesh, B(1.96, 0.10, 0.58), boatDeckMat, 0, 0.38, -2.32); // Arka yüzme platformu
+[-0.42, 0.42].forEach(mx => {
+  addTo(boatMesh, B(0.46, 0.82, 0.54), boatDarkMat, mx, 0.62, -2.55); // V8 motor gövdesi
+  addTo(boatMesh, B(0.48, 0.16, 0.56), M(0xef4444), mx, 0.96, -2.55); // Kırmızı motor üst şeridi
+  addTo(boatMesh, new THREE.CylinderGeometry(0.06, 0.08, 0.45, 6), boatChromeMat, mx, 0.18, -2.58); // Pervane şaftı
+});
+// Arkada dalgalanan kırmızı bayrak
+addTo(boatMesh, new THREE.CylinderGeometry(0.02, 0.02, 0.75, 6), boatChromeMat, -0.88, 1.12, -2.10).rotation.x = -0.3;
+addTo(boatMesh, B(0.03, 0.28, 0.46), M(0xdc2626), -0.88, 1.36, -2.36);
+// 💡 Tekne Ön Projektör Farları (Twin Bow Searchlights), Işık Hüzmesi ve Su Altı Mavi Neon LED Aydınlatması!
+return boatMesh;
+};
 return yap;
 })();

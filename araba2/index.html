@@ -406,13 +406,7 @@ const ucakModel = new THREE.Group(), pervane = new THREE.Group();
 }
 { const u = ucakModel.clone(); u.position.set(-60, 2.55, 752); u.rotation.y = 0.5; havaGrup.add(u); } // apronda duran uçak
 const gemiModel = new THREE.Group();
-{
-  const b = parcali(gemiModel);
-  b(0x7f1d1d, 5, 1, 13, 0, 0.2, 0.5); b(0x1e3a5f, 5.4, 1.2, 13.4, 0, 1.2, 0.5); b(0x1e3a5f, 3.6, 1.2, 1.8, 0, 1.2, -7); b(0x1e3a5f, 1.8, 1.2, 1.4, 0, 1.2, -8.4);
-  b(0xa9845a, 4.8, 0.2, 12.8, 0, 1.86, 0.5); b(0xf8fafc, 3.6, 2.2, 4, 0, 3, 3); b(0x2b4a63, 3.62, 0.8, 4.02, 0, 3.4, 3); b(0xf8fafc, 2.6, 0.4, 3, 0, 4.3, 3);
-  b(0xdc2626, 0.9, 2, 0.9, 0, 5.2, 4); b(0x111827, 1, 0.4, 1, 0, 6.3, 4); b(0x9ca3af, 0.15, 3, 0.15, 0, 3.4, -4);
-  for(const x of [-2.6, 2.6]) b(0xf8fafc, 0.12, 0.7, 11, x, 2.3, 0);
-}
+{ const t = donerArabasi.tekne(); t.rotation.y = Math.PI; t.scale.setScalar(2.2); t.position.y = -0.3; gemiModel.add(t); } // döner oyunundaki yat
 // ===== kamyon, tır ve römorkları =====
 const tekerGeo = new THREE.CylinderGeometry(0.56, 0.56, 0.45, 12).rotateZ(Math.PI / 2), jantGeo = new THREE.CylinderGeometry(0.27, 0.27, 0.48, 8).rotateZ(Math.PI / 2);
 function tekerEkle(ana, x, z){
@@ -434,6 +428,43 @@ function romorkModeli(boy, renk){ // başlangıç noktası dingil; çeki oku -z 
   b(0x4b5563, 2.5, 0.3, boy * 0.8, 0, 1.25, -boy * 0.15); b(renk, 2.5, 1.9, boy * 0.78, 0, 2.35, -boy * 0.15);
   for(const x of [-1.2, 1.2]){ tekerEkle(g, x, 0); if(boy > 5) tekerEkle(g, x, 1.3); }
   g.visible = false; scene.add(g); return g;
+}
+
+// ===== döner oyunundaki polis, zırhlı araç ve karavan (ön tarafı -z) =====
+function polisModeli(renk){
+  const g = donerArabasi(['sedan', '', 'sedan', renk]), b = parcali(g);
+  b(0xf8fafc, 1.9, 0.42, 1.8, 0, 0.6, 0.07); b(0x1f2937, 1.15, 0.1, 0.28, 0, 1.53, 0.1);
+  b(0xef4444, 0.45, 0.14, 0.24, -0.32, 1.57, 0.1); b(0x3b82f6, 0.45, 0.14, 0.24, 0.32, 1.57, 0.1);
+  delete g.userData.arac; // iç ekran kokpiti yok
+  return g;
+}
+function zirhliModeli(renk){
+  const g = new THREE.Group(), b = parcali(g);
+  b(renk, 2.2, 2.1, 4.8, 0, 1.55, 0); b(0xfbbf24, 2.24, 0.22, 4.84, 0, 1.45, 0); b(0x1e293b, 2, 1.3, 1.4, 0, 1.35, -2.6);
+  b(0x38bdf8, 1.75, 0.55, 0.08, 0, 1.65, -3.31); b(0xef4444, 0.35, 0.18, 0.35, -0.55, 2.68, -1.8); b(0x3b82f6, 0.35, 0.18, 0.35, 0.55, 2.68, -1.8);
+  b(0x374151, 1.85, 1.75, 0.12, 0, 1.55, 2.42);
+  for(const x of [-1.05, 1.05]) for(const z of [-2.1, 1.6]) tekerEkle(g, x, z);
+  return g;
+}
+function karavanModeli(renk){
+  const g = new THREE.Group(), b = parcali(g), kirmizi = 0xc0392b, celik = 0xbfc5cc;
+  b(0x1c1f24, 1.9, 0.25, 6.6, 0, 0.75, -0.5);
+  b(0xe9e4da, 2.4, 0.15, 5.2, 0, 0.95, 0); b(renk, 0.1, 2.6, 5.2, 1.15, 2.25, 0);
+  b(renk, 2.4, 2.6, 0.1, 0, 2.25, -2.55); b(renk, 2.4, 2.6, 0.1, 0, 2.25, 2.55); b(0xa3311f, 1.2, 2, 0.06, 0, 1.95, 2.61);
+  b(0xf5f5f5, 2.5, 0.18, 5.3, 0, 3.65, 0); b(celik, 0.5, 0.3, 0.5, 0.6, 3.85, -1.2);
+  b(kirmizi, 0.1, 0.7, 5.2, -1.15, 3.25, 0); b(renk, 0.1, 0.9, 5.2, -1.15, 1.45, 0);          // servis penceresi (sol)
+  for(const z of [-2.3, 2.3]) b(renk, 0.1, 1, 0.6, -1.15, 2.4, z);
+  b(celik, 0.8, 0.1, 4, -0.95, 1.95, 0); b(0xff6a2a, 0.4, 2.2, 1.3, 0.9, 2.1, 1.5);           // tezgâh ve ocak
+  const et = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 1.5, 12), M(0x8b4a21)); et.position.set(0.45, 2.3, 1.5); g.add(et);
+  for(let i = 0; i < 8; i++) b([0xf4d03f, 0xe67e22, 0x27ae60, 0xc0392b][i % 4], 0.14, 0.16, 0.14, 0.95, 2.55, -1.4 + i * 0.4);
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+  const c = cv.getContext('2d'); c.fillStyle = '#b71c1c'; c.fillRect(0, 0, 256, 64); c.fillStyle = '#fff'; c.font = 'bold 40px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('DÖNER', 128, 34);
+  const tabela = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.66), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(cv)}));
+  tabela.position.set(-1.21, 3.27, 0); tabela.rotation.y = -Math.PI / 2; g.add(tabela);
+  b(renk, 2.3, 1.7, 1.5, 0, 1.75, -3.35); b(0x2b4a63, 2.1, 0.7, 0.06, 0, 2.15, -4.11); b(0x2b4a63, 2.32, 0.65, 0.7, 0, 2.15, -3.45); // şoför kabini
+  for(const x of [-0.8, 0.8]) b(0xfff7c2, 0.35, 0.22, 0.06, x, 1.25, -4.11);
+  for(const x of [-1.2, 1.2]) for(const z of [-3.2, 1.5]) tekerEkle(g, x, z);
+  return g;
 }
 
 // ===== eski arazi jipi (ön tarafı -z) =====
@@ -491,6 +522,15 @@ const ARACLAR2 = [{ad: '🚙 Arazi Jipi', fiyat: 0, hiz: 26, arazi: 0.8, camur: 
 ARACLAR2.push(
   {ad: '🚚 Kamyon + römork', fiyat: 9000, hiz: 24, arazi: 0.65, camur: 6, tekerR: 0.56, yap: r => kamyonModeli(r || 0x1d4ed8), romork: {boy: 4, renk: 0xc98a1c, dorse: null}},
   {ad: '🚛 Tır + dorse', fiyat: 16000, hiz: 26, arazi: 0.6, camur: 5, tekerR: 0.56, yap: r => kamyonModeli(r || 0xb91c1c), romork: {boy: 8, renk: 0xe5e7eb, dorse: null}});
+// döner oyunundaki motorlar ve diğer araçlar
+for(const [id, ad, fiyat, hiz, renk] of [
+  ['scooter', '🛵 Vespa Scooter', 700, 20, '#38bdf8'], ['kurye_motor', '🛵 Honda PCX Kurye', 1500, 25, '#dc2626'],
+  ['chopper_motor', '🏍️ Harley Chopper', 6500, 33, '#111827'], ['yaris_motor', '🏍️ Yamaha R6', 15000, 50, '#1d4ed8'], ['cross_motor', '🏍️ KTM Enduro', 7500, 32, '#f97316']])
+  ARACLAR2.push({ad, fiyat, hiz, arazi: id === 'cross_motor' ? 0.8 : 0.5, camur: id === 'cross_motor' ? 6 : 3, tekerR: 0.36, sade: true, goz: [0, 1.95, -0.5], yap: r => donerArabasi.motor(id, r || renk)});
+ARACLAR2.push(
+  {ad: '🚓 Polis arabası', fiyat: 7000, hiz: 40, arazi: 0.55, camur: 4, tekerR: 0.4, sade: true, goz: [-0.35, 2.05, -0.55], yap: r => polisModeli(r || '#111827')},
+  {ad: '🛡️ Zırhlı para aracı', fiyat: 13000, hiz: 24, arazi: 0.65, camur: 6, tekerR: 0.56, sade: true, goz: [-0.45, 2.3, -3.4], yap: r => zirhliModeli(r || 0x111827)},
+  {ad: '🥙 Döner karavanı', fiyat: 11000, hiz: 22, arazi: 0.55, camur: 5, tekerR: 0.56, sade: true, goz: [-0.5, 2.7, -3.9], yap: r => karavanModeli(r || 0xf3e9d2)});
 for(const a of ARACLAR2) if(a.romork) a.romork.dorse = romorkModeli(a.romork.boy, a.romork.renk);
 let romorkYon = 0;
 const RENKLER2 = [null, '#e11d48', '#16a34a', '#1d4ed8', '#facc15', '#111827', '#f8fafc', '#a855f7'];
@@ -500,10 +540,10 @@ function modelYap(i, renk){
   if(!i) return jipModel;
   return a.yap ? a.yap(renk) : donerArabasi(renk ? [a.veri[0], a.veri[1], a.veri[2], renk] : a.veri);
 }
-function susle(m){ // alınan modifiyeler modele bir kez takılır
+function susle(m, sade){ // alınan modifiyeler modele bir kez takılır
   const mo = oku('mod', 0);
   if(mo & 1 && !m.userData.teker){ m.userData.teker = true; for(const q of m.children) if(q.name === 'wheel'){ q.scale.multiplyScalar(1.3); q.position.y *= 1.3; q.position.x *= 1.08; } m.userData.kalk = 0.1; m.position.y = 0.1; }
-  if(mo & 2 && !m.userData.spoyler){ m.userData.spoyler = true; const b = (w, h, d, y, x) => { const k = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(0x111827)); k.position.set(x, y, 2); m.add(k); }; b(2, 0.1, 0.5, 1.75, 0); b(0.1, 0.5, 0.3, 1.5, -0.7); b(0.1, 0.5, 0.3, 1.5, 0.7); }
+  if(mo & 2 && !sade && !m.userData.spoyler){ m.userData.spoyler = true; const b = (w, h, d, y, x) => { const k = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(0x111827)); k.position.set(x, y, 2); m.add(k); }; b(2, 0.1, 0.5, 1.75, 0); b(0.1, 0.5, 0.3, 1.5, -0.7); b(0.1, 0.5, 0.3, 1.5, 0.7); }
   return m;
 }
 let aracNo = 0, arac = ARACLAR2[0], teker = [], onTeker = [];
@@ -511,7 +551,7 @@ function aracSec(i){
   aracNo = (i + ARACLAR2.length) % ARACLAR2.length; arac = ARACLAR2[aracNo];
   jip.remove(jip.children[0]);
   const renk = RENKLER2[oku('renk', 0) % RENKLER2.length], an = aracNo + '_' + renk;
-  const m = susle(modeller[an] || (modeller[an] = modelYap(aracNo, renk)));
+  const m = susle(modeller[an] || (modeller[an] = modelYap(aracNo, renk)), arac.sade);
   for(const a of ARACLAR2) if(a.romork) a.romork.dorse.visible = a === arac;
   romorkYon = jip.rotation.y;
   jip.add(m);
@@ -1027,10 +1067,9 @@ function yayaSur(dt){
 // ---- helikopter ----
 const PAD = {x: -30, z: 742}, heliModel = new THREE.Group(), rotor = new THREE.Group();
 {
-  const b = parcali(heliModel);
-  b(0xdc2626, 2.2, 1.8, 3.4, 0, 1.7, -0.3); b(0x2b4a63, 2.22, 0.9, 1.3, 0, 2, -1.6); b(0xdc2626, 0.5, 0.5, 4, 0, 2, 3.2); b(0xf8fafc, 0.12, 1.4, 0.8, 0, 2.5, 5);
-  b(0x1c1f24, 0.1, 1.2, 0.18, 0.2, 2.2, 5.2); for(const x of [-1.1, 1.1]){ b(0x1c1f24, 0.16, 0.14, 3.6, x, 0.2, -0.2); b(0x9ca3af, 0.1, 0.8, 0.1, x * 0.9, 0.6, -0.8); b(0x9ca3af, 0.1, 0.8, 0.1, x * 0.9, 0.6, 0.6); }
-  b(0x9ca3af, 0.2, 0.5, 0.2, 0, 2.8, 0); rotor.position.set(0, 3.1, 0); heliModel.add(rotor); const r = parcali(rotor); r(0x1c1f24, 10, 0.06, 0.35, 0, 0, 0); r(0x1c1f24, 0.35, 0.06, 10, 0, 0, 0);
+  const h = donerArabasi.heli(), G = new THREE.Group();   // döner oyunundaki helikopter
+  G.rotation.y = Math.PI; G.scale.setScalar(1.2); G.add(h.govde); heliModel.add(G);
+  h.govde.remove(h.pervane); rotor.position.set(0, 2.32 * 1.2, -0.06); rotor.add(h.pervane); h.pervane.position.set(0, 0, 0); h.pervane.scale.setScalar(1.2); heliModel.add(rotor);
 }
 const heliDuran = heliModel.clone(); heliDuran.position.set(PAD.x, 2.55, PAD.z); havaGrup.add(heliDuran);
 { const m = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.1, 20), M(0x6b7280)); m.position.set(PAD.x, 2.54, PAD.z); havaGrup.add(m); }
@@ -1189,6 +1228,7 @@ function icKamera(dt){
   if(!ic) return;
   jip.updateMatrixWorld();
   if(m){ donerArabasi.ic(m, true); icModel = m; donerArabasi.guncelle(-donus, Math.abs(hiz) * 3.6, dt); const g = m.userData.arac.goz; goz.set(g.x, g.y + m.position.y, g.z); }
+  else if(tip === 'kara' && arac.goz) goz.set(...arac.goz);
   else if(tip === 'kara') goz.set(arac.yap ? -0.5 : -0.35, arac.yap ? 3 : 2.05, arac.yap ? -2.9 : -0.55);
   else if(tip === 'yaya') goz.set(0, 1.9, -0.2);
   else goz.set(0, tip === 'gemi' ? 5 : 2.6, tip === 'ucak' ? -5 : -2.4);
