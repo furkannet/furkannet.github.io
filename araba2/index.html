@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-27-213756';
+const SURUM = '2026-12-27-214129';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -121,9 +121,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button><button id="mTeker"></button><button id="mSpoyler"></button><button id="mNitro"></button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-27-213756"></script>
-<script src="../araba/insan.js?v=2026-12-27-213756"></script>
-<script src="modeller.js?v=2026-12-27-213756"></script>
+<script src="../araba/arac.js?v=2026-12-27-214129"></script>
+<script src="../araba/insan.js?v=2026-12-27-214129"></script>
+<script src="modeller.js?v=2026-12-27-214129"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -523,7 +523,7 @@ ARACLAR2.push(
 ARACLAR2.push(
   {ad: '🚑 Ambulans', fiyat: 8000, hiz: 36, arazi: 0.55, camur: 4, tekerR: 0.56, sade: true, goz: [-0.4, 2.05, -2.35], yap: r => MODEL.ambulans(r || 0xf8fafc)},
   {ad: '🚒 İtfaiye', fiyat: 12000, hiz: 28, arazi: 0.65, camur: 6, tekerR: 0.56, sade: true, goz: [-0.5, 2.4, -3.45], yap: r => MODEL.itfaiye(r || 0xdc2626)},
-  {ad: '🏁 Formula yarış arabası', fiyat: 40000, hiz: 62, arazi: 0.4, camur: 3, tekerR: 0.56, sade: true, goz: [0, 1.42, -0.62], yap: r => MODEL.formula(r || 0xdc2626)},
+  {ad: '🏁 Formula yarış arabası', fiyat: 40000, hiz: 62, arazi: 0.4, camur: 3, tekerR: 0.56, sade: true, goz: [0, 1.85, -0.15], yap: r => MODEL.formula(r || 0xdc2626)},
   {ad: '🚌 Otobüs', fiyat: 10000, hiz: 26, arazi: 0.55, camur: 5, tekerR: 0.56, sade: true, goz: [-0.55, 2.4, -4.35], yap: r => MODEL.otobus(r || 0xf59e0b)});
 for(const a of ARACLAR2) if(a.romork) a.romork.dorse = romorkModeli(a.romork.boy, a.romork.renk);
 let romorkYon = 0;
@@ -1343,7 +1343,7 @@ const kokpit = (() => {
   ekle(teker, new THREE.TorusGeometry(0.15, 0.017, 8, 28), 0x17181c, 0, 0, 0); ekle(teker, new THREE.CircleGeometry(0.042, 14), 0x2b2f36, 0, 0, 0.012); ekle(teker, new THREE.CircleGeometry(0.014, 10), 0xcbd5e1, 0, 0, 0.014);
   for(const a of [0, Math.PI, -Math.PI / 2]) kutu(teker, 0x22252b, 0.14, 0.024, 0.012, Math.cos(a) * 0.075, Math.sin(a) * 0.075, 0, a);
   // formula direksiyonu
-  const fd = new THREE.Group(); fd.position.set(0, -0.25, -0.53); yaris.add(fd);
+  const fd = new THREE.Group(); fd.position.set(0, -0.285, -0.56); fd.scale.setScalar(0.75); yaris.add(fd);
   kutu(fd, 0x17181c, 0.22, 0.11, 0.025, 0, 0, 0); for(const s of [-1, 1]){ kutu(fd, 0x2b2f36, 0.045, 0.14, 0.035, s * 0.13, -0.005, 0, s * 0.12); kutu(fd, 0xfacc15, 0.02, 0.02, 0.01, s * 0.08, -0.025, 0.016, 0, true); kutu(fd, 0x22c55e, 0.02, 0.02, 0.01, s * 0.05, -0.04, 0.016, 0, true); }
   kutu(fd, 0x0ea5e9, 0.09, 0.045, 0.004, 0, 0.005, 0.014, 0, true); for(let i = 0; i < 7; i++) kutu(fd, i < 3 ? 0x22c55e : i < 5 ? 0xfacc15 : 0xef4444, 0.012, 0.01, 0.004, (i - 3) * 0.02, 0.042, 0.015, 0, true);
   g.visible = false; scene.add(g);
