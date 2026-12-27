@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-27-234231';
+const SURUM = '2026-12-27-235429';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -132,9 +132,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button><button id="mTeker"></button><button id="mSpoyler"></button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-27-234231"></script>
-<script src="../araba/insan.js?v=2026-12-27-234231"></script>
-<script src="modeller.js?v=2026-12-27-234231"></script>
+<script src="../araba/arac.js?v=2026-12-27-235429"></script>
+<script src="../araba/insan.js?v=2026-12-27-235429"></script>
+<script src="modeller.js?v=2026-12-27-235429"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -629,6 +629,7 @@ function duyur(s){ $('ad').textContent = s; adSure = 2.5; }
 // ===== garaj: araba yolun üstünde döner, beğenirsen alırsın =====
 const fiyat = s => 300 * (s + 1);
 const sahipMi = i => !!(durum.sahip & (1 << i));
+const ucakSev = i => sik(oku('usev' + i, 1), 1, 5), sevHiz = i => UCAKLAR[i].hiz * (1 + 0.08 * (ucakSev(i) - 1)), sevFiyat = i => 2000 * ucakSev(i);
 let kat = 'kara', katNo = 0; // garajda bakılan bölüm ve uçak/gemi sırası
 function garajYaz(){
   for(const [id, k] of [['katKara', 'kara'], ['katUcak', 'ucak'], ['katGemi', 'gemi']]) $(id).classList.toggle('secili', kat === k);
@@ -636,7 +637,9 @@ function garajYaz(){
   if(kat !== 'kara'){
     const L = FILO[kat], a = L[katNo];
     $('gad').textContent = a.ad + ' (' + (katNo + 1) + '/' + L.length + ')';
-    $('gbilgi').textContent = 'Hız ' + Math.round(a.hiz * 3.6) + ' km/s · ' + (kat === 'ucak' ? 'havaalanında bin' : 'iskelede bin');
+    const sev = kat === 'ucak' && !a.heli;
+    if(sev && filoSahip(kat) >> katNo & 1){ $('motor').hidden = false; $('motor').textContent = ucakSev(katNo) >= 5 ? '⭐ Seviye TAM' : '⭐ Seviye ' + ucakSev(katNo) + '/5 · ' + sevFiyat(katNo) + '₺'; }
+    $('gbilgi').textContent = 'Hız ' + Math.round((sev ? sevHiz(katNo) : a.hiz) * 3.6) + ' km/s · ' + (kat === 'ucak' ? 'havaalanında bin' : 'iskelede bin');
     $('al').textContent = katNo === filoSecili(kat) ? '✔ Bunu kullanıyorsun' : a.heli && heliVar() ? '✔ Senin · piste git' : filoSahip(kat) >> katNo & 1 ? '👍 Bunu kullan' : '💰 Satın al · ' + a.fiyat + '₺';
     return;
   }
@@ -658,6 +661,12 @@ function katSec(k){
 }
 $('katKara').onclick = () => katSec('kara'); $('katUcak').onclick = () => katSec('ucak'); $('katGemi').onclick = () => katSec('gemi');
 for(const id of ['motor', 'teker']) $(id).onclick = () => {
+  if(kat === 'ucak'){
+    if(ucakSev(katNo) >= 5) return;
+    const f = sevFiyat(katNo);
+    if(durum.para < f) return duyur('Paran yetmiyor');
+    durum.para -= f; yaz('usev' + katNo, ucakSev(katNo) + 1); paraYaz(); duyur('⭐ Uçağın seviye atladı!'); return garajYaz();
+  }
   if(durum[id] >= 5) return;
   if(durum.para < fiyat(durum[id])) return duyur('Paran yetmiyor');
   durum.para -= fiyat(durum[id]); durum[id]++; yaz(id, durum[id]); paraYaz(); garajYaz();
@@ -833,7 +842,7 @@ function ucakSur(dt){ // gaz kolu (I/K) hız · S burun yukarı · W burun aşa�
   if(tus.i || tus.k) kolAyarla(gazKol + (tus.i ? 0.6 : -0.6) * dt);
   const don = (bas.sol || tus.a || tus.arrowleft ? 1 : 0) - (bas.sag || tus.d || tus.arrowright ? 1 : 0);
   const yerde = p.y <= zeminY(p.x, p.z) + 0.4;
-  const enHiz = UCAKLAR[filoSecili('ucak')].hiz;
+  const enHiz = sevHiz(filoSecili('ucak'));
   const hedefHiz = gazKol * enHiz; // kol nerede duruyorsa hız oraya gider
   if(hiz < hedefHiz) hiz = Math.min(hedefHiz, hiz + enHiz * 0.19 * dt);
   else hiz = Math.max(hedefHiz, hiz - (yerde ? 26 : gazKol < 0.05 ? 14 : 7) * dt);
