@@ -6,7 +6,7 @@
 <title>Araba Sürüş</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-27-220608';
+const SURUM = '2026-12-27-222651';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -106,8 +106,8 @@ body.yaya #taksi,body.garajda #taksi,body.garajda #kilit{display:none}
 <button id="sol">◀</button><button id="sag">▶</button>
 <button id="fren">▼</button><button id="gaz">▲</button>
 <script src="../three.min.js"></script>
-<script src="arac.js?v=2026-12-27-220608"></script>
-<script src="insan.js?v=2026-12-27-220608"></script>
+<script src="arac.js?v=2026-12-27-222651"></script>
+<script src="insan.js?v=2026-12-27-222651"></script>
 <script>
 (() => {
 const DPR = Math.min(2, window.devicePixelRatio || 1);
