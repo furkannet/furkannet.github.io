@@ -5,6 +5,8 @@ set -e
 cd "$(dirname "$0")"
 V=$(date +%Y-%m-%d-%H%M%S)
 sed -i "s/const APP_VERSION = '[^']*'/const APP_VERSION = '$V'/" index.html
+# araba oyunları: sürümü yaz, kendi .js dosyalarına ?v= ekle (tarayıcı eski dosyayı kullanmasın)
+sed -i -e "s/const SURUM = '[^']*'/const SURUM = '$V'/" -e "s/\(src=\"[^\"?]*\(arac\|insan\|modeller\)\.js\)[^\"]*\"/\1?v=$V\"/" araba/index.html araba2/index.html
 printf '{"version":"%s"}\n' "$V" > version.json
 git add -A
 git commit -m "${1:-Güncelleme} ($V)"

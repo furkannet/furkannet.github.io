@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Araba 2 – Arazi</title>
+<script>
+// yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
+const SURUM = '2026-12-27-211537';
+fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
+  if(!v || v === SURUM) return;
+  const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
+  if(k < 3){ sessionStorage.setItem('surum_deneme', v + '|' + (k + 1)); location.replace(location.pathname + '?v=' + v + '-' + k); }
+}).catch(() => {});
+</script>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#9fc4e8;font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;color:#fff}
 canvas{display:block}
@@ -112,9 +121,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button><button id="mTeker"></button><button id="mSpoyler"></button><button id="mNitro"></button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js"></script>
-<script src="../araba/insan.js"></script>
-<script src="modeller.js"></script>
+<script src="../araba/arac.js?v=2026-12-27-211537"></script>
+<script src="../araba/insan.js?v=2026-12-27-211537"></script>
+<script src="modeller.js?v=2026-12-27-211537"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
