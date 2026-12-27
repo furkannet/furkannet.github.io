@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-27-222651';
+const SURUM = '2026-12-27-233234';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -101,11 +101,13 @@ body.yaya #in{display:block}
 body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fps,body.foto #ad,body.garajda #in,body.garajda #korna,body.garajda #nitro,body.garajda #menuAc{display:none!important}
 #gorevKutu button{min-height:40px!important}
 #fps{position:fixed;top:92px;right:calc(10px + env(safe-area-inset-right));font-size:11px;text-shadow:0 1px 3px #000}
-#ana{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#0f172a99;overflow-y:auto;touch-action:pan-y}
+#ana{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding-top:10px;box-sizing:border-box;overflow-y:auto;touch-action:pan-y}
 #ana[hidden],#ana div[hidden]{display:none}
 #ana h1{margin:0;font-size:34px;letter-spacing:2px;text-shadow:0 3px 8px #000}
-#ana div{display:flex;flex-direction:column;gap:10px;width:240px}
-#ana button{position:static;width:100%;min-height:50px;border-radius:14px;font-size:18px;font-weight:700}
+#ana div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:96vw}
+#ana button{position:static;min-width:150px;min-height:48px;padding:0 14px;border-radius:14px;font-size:16px;font-weight:700}
+#cevrim p{width:100%;margin:0;text-align:center;font-weight:700;text-shadow:0 1px 4px #000}
+#ana textarea{width:min(44vw,320px);height:74px;font-size:11px;border-radius:8px;user-select:text;-webkit-user-select:text;touch-action:auto;word-break:break-all}
 </style>
 </head>
 <body>
@@ -124,14 +126,15 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="gorevKutu" hidden><button id="gTeslim">📦 Teslimat görevi</button><button id="gTasima">🚛 Tır taşıma görevi</button><button id="gTemiz">🧹 Temizlik görevi</button><button id="gCekici">🪝 Vinçle çekme görevi</button><button id="gYaris">🏁 Yarış</button><button id="gIptal">✖ Görevi bırak</button></div>
 <button class="kck" id="in">🚶</button><button class="kck" id="korna">📯</button><button class="kck" id="nitro">🔥</button><button id="menuAc">☰</button>
 <div id="ana"><h1>ARABA 2</h1>
-<div id="anaDugme"><button id="oyna">▶ Oyna</button><button id="anaArac">🚗 Araçlar</button><button id="anaAyar">⚙️ Ayarlar</button></div>
+<div id="anaDugme"><button id="oyna">▶ Oyna</button><button id="anaArac">🚗 Araçlar</button><button id="anaCevrim">🌐 Çevrim içi</button><button id="anaAyar">⚙️ Ayarlar</button></div>
+<div id="cevrim" hidden><p id="cDurum"></p><button id="odaKur">🏠 Oda kur</button><button id="cBaglan">🔗 Bağlan</button><button id="cKopya">📋 Kodumu kopyala</button><button id="cGeri">⬅ Geri</button><textarea id="benimKod" readonly placeholder="Benim kodum"></textarea><textarea id="onunKod" placeholder="Arkadaşımın kodunu buraya yapıştır"></textarea></div>
 <div id="ayarlar" hidden><button id="tamEkran">⛶ Tam ekran</button><button id="sesAyar"></button><button id="kaliteAyar"></button><button id="ayarGeri">⬅ Geri</button></div></div>
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button><button id="mTeker"></button><button id="mSpoyler"></button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-27-222651"></script>
-<script src="../araba/insan.js?v=2026-12-27-222651"></script>
-<script src="modeller.js?v=2026-12-27-222651"></script>
+<script src="../araba/arac.js?v=2026-12-27-233234"></script>
+<script src="../araba/insan.js?v=2026-12-27-233234"></script>
+<script src="modeller.js?v=2026-12-27-233234"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -1342,7 +1345,7 @@ function ayarYaz(){
   $('kaliteAyar').textContent = '🖼️ Grafik: ' + KALITE[kalite][0];
 }
 function sesUygula(){ if(ses) ses[sesAcik ? 'resume' : 'suspend'](); }
-function anaGoster(ac){ $('ana').hidden = !ac; $('anaDugme').hidden = false; $('ayarlar').hidden = true; if(ac){ $('menu').hidden = true; for(const k in bas) bas[k] = false; if(motorG) motorG.gain.value = 0; } }
+function anaGoster(ac){ $('ana').hidden = !ac; $('anaDugme').hidden = false; $('ayarlar').hidden = true; $('cevrim').hidden = true; if(ac){ $('menu').hidden = true; for(const k in bas) bas[k] = false; if(motorG) motorG.gain.value = 0; } }
 $('oyna').onclick = () => { sesAc(); sesUygula(); anaGoster(false); };
 $('anaArac').onclick = () => { $('oyna').onclick(); $('garajAc').onclick(); };
 $('anaAyar').onclick = () => { ayarYaz(); $('anaDugme').hidden = true; $('ayarlar').hidden = false; };
@@ -1357,6 +1360,73 @@ $('tamEkran').onclick = () => {
   if(!iste){ $('tamEkran').textContent = 'Bu telefonda yok'; return; }
   Promise.resolve(iste.call(e)).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
 };
+// ---- çevrim içi: iki kişi, sunucusuz (kodlar elle gönderilir, aynı Wi-Fi) ----
+let esBag = null, esKanal = null, esArac = null, esAnahtar = '', esSure = 0;
+const esHedef = new THREE.Vector3(), esQ = new THREE.Quaternion();
+const cDurum = t => $('cDurum').textContent = t;
+function esSil(){ if(esArac){ scene.remove(esArac); esArac = null; } esAnahtar = ''; }
+function esKur(){
+  if(esBag) esBag.close(); esSil(); esKanal = null; $('benimKod').value = '';
+  const b = esBag = new RTCPeerConnection({iceServers: []});
+  b.onconnectionstatechange = () => { if(b === esBag && /failed|closed|disconnected/.test(b.connectionState)){ esSil(); cDurum('Bağlantı koptu'); duyur('Arkadaşın ayrıldı'); } };
+  return b;
+}
+function esKanalKur(k){
+  esKanal = k;
+  k.onopen = () => { cDurum('✅ Bağlandı'); $('oyna').onclick(); duyur('🌐 Arkadaşın bağlandı'); };
+  k.onclose = () => { if(k === esKanal) esSil(); };
+  k.onmessage = e => { try{ esAl(JSON.parse(e.data)); }catch(h){} };
+}
+function esModel(d){
+  if(d.t === 'yaya') return donerInsani('#e74c3c', '#2c3e50', '#f1c27d', '#111111', {tip: 'tisort'});
+  const m = d.t === 'kara' ? modelYap(d.i, d.r) : d.t === 'heli' ? heliModel : filoModel(d.t, d.i);
+  const veri = m.userData; m.userData = {}; const k = m.clone(); m.userData = veri;
+  if(d.t === 'kara'){ k.position.set(0, 0, 0); k.rotation.set(0, 0, 0); }
+  return k;
+}
+function esAl(d){
+  if(![d.x, d.y, d.z].every(Number.isFinite) || !Array.isArray(d.q)) return;
+  const an = d.t + '_' + d.i + '_' + d.r;
+  esHedef.set(d.x, d.y, d.z); esQ.fromArray(d.q);
+  if(an !== esAnahtar){ esSil(); esAnahtar = an; esArac = new THREE.Group(); esArac.add(esModel(d)); esArac.position.copy(esHedef); esArac.quaternion.copy(esQ); scene.add(esArac); }
+}
+function esGuncelle(dt){
+  if(!esKanal || esKanal.readyState !== 'open') return;
+  if(esArac){ const k = Math.min(1, dt * 10); if(esArac.position.distanceToSquared(esHedef) > 900) esArac.position.copy(esHedef); else esArac.position.lerp(esHedef, k); esArac.quaternion.slerp(esQ, k); }
+  if((esSure -= dt) > 0) return; esSure = 0.1;
+  const i = tip === 'kara' ? aracNo : tip === 'ucak' || tip === 'gemi' ? filoSecili(tip) : 0;
+  const y = p.y + (tip === 'kara' && jip.children[0] ? jip.children[0].position.y : 0);
+  esKanal.send(JSON.stringify({t: tip, i, r: tip === 'kara' && aracNo ? RENKLER2[oku('renk', 0) % RENKLER2.length] : 0, x: +p.x.toFixed(2), y: +y.toFixed(2), z: +p.z.toFixed(2), q: jip.quaternion.toArray()}));
+}
+// kod: bağlantı bilgisinin yazıya çevrilmiş hali; adresler toplanınca hazır olur
+function kodHazir(b){
+  return new Promise(ok => { const bitti = () => { if(b.iceGatheringState === 'complete') ok(); }; b.onicegatheringstatechange = bitti; bitti(); setTimeout(ok, 2500); })
+    .then(() => { $('benimKod').value = btoa(JSON.stringify(b.localDescription)); });
+}
+const kodOku = () => JSON.parse(atob($('onunKod').value.replace(/\s+/g, '')));
+$('odaKur').onclick = async () => {
+  try{
+    const b = esKur(); esKanalKur(b.createDataChannel('araba2', {ordered: false, maxRetransmits: 0}));
+    cDurum('Kod hazırlanıyor…'); await b.setLocalDescription(await b.createOffer()); await kodHazir(b);
+    cDurum('1) Kodunu gönder  2) Onun kodunu yapıştır  3) Bağlan');
+  }catch(h){ cDurum('Bu tarayıcıda olmadı'); }
+};
+$('cBaglan').onclick = async () => {
+  try{
+    const o = kodOku();
+    if(o.type === 'answer'){ if(!esBag || esBag.signalingState !== 'have-local-offer') return cDurum('Önce "Oda kur"'); await esBag.setRemoteDescription(o); cDurum('Bağlanıyor…'); return; }
+    const b = esKur(); b.ondatachannel = e => esKanalKur(e.channel);
+    cDurum('Kod hazırlanıyor…'); await b.setRemoteDescription(o); await b.setLocalDescription(await b.createAnswer()); await kodHazir(b);
+    cDurum('Kodunu arkadaşına geri gönder');
+  }catch(h){ cDurum('Kod yanlış ya da eksik'); }
+};
+$('cKopya').onclick = () => {
+  const k = $('benimKod'); if(!k.value) return cDurum('Önce kod oluştur');
+  const elle = () => { k.select(); document.execCommand('copy'); cDurum('Kopyalandı'); };
+  if(navigator.clipboard) navigator.clipboard.writeText(k.value).then(() => cDurum('Kopyalandı'), elle); else elle();
+};
+$('anaCevrim').onclick = () => { $('anaDugme').hidden = true; $('cevrim').hidden = false; if(!window.RTCPeerConnection) cDurum('Bu tarayıcıda yok'); else if(!esBag) cDurum('Aynı Wi-Fi: biri "Oda kur" desin'); };
+$('cGeri').onclick = () => anaGoster(true);
 // ---- iç görünüş ----
 const goz = new THREE.Vector3(), egimQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.07, 0, 0));
 let icModel = null;
@@ -1448,6 +1518,7 @@ function dongu(simdi){
   requestAnimationFrame(dongu);
   const gecen = (simdi - son) / 1000 || 0, dt = Math.min(0.05, gecen);
   son = simdi;
+  esGuncelle(dt);
   if(!$('ana').hidden){ // menüdeyken oyun durur, kamera arabanın etrafında döner
     const a = simdi / 6000; parcaGuncelle(p.x, p.z, 1);
     camera.position.set(p.x + Math.sin(a) * 10, p.y + 3.5, p.z + Math.cos(a) * 10); camera.lookAt(p.x, p.y + 1, p.z);
