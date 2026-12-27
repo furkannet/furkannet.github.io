@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-27-211537';
+const SURUM = '2026-12-27-212425';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -121,9 +121,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button><button id="mTeker"></button><button id="mSpoyler"></button><button id="mNitro"></button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-27-211537"></script>
-<script src="../araba/insan.js?v=2026-12-27-211537"></script>
-<script src="modeller.js?v=2026-12-27-211537"></script>
+<script src="../araba/arac.js?v=2026-12-27-212425"></script>
+<script src="../araba/insan.js?v=2026-12-27-212425"></script>
+<script src="modeller.js?v=2026-12-27-212425"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
