@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-27-233234';
+const SURUM = '2026-12-27-234231';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -23,11 +23,12 @@ button.bas{background:#f59e0bcc}
 #sag{left:calc(104px + env(safe-area-inset-left))}
 #gaz{right:calc(14px + env(safe-area-inset-right))}
 #fren{right:calc(104px + env(safe-area-inset-right))}
-.kck{width:46px;height:46px;font-size:20px;bottom:100px}
-#kamera{right:calc(22px + env(safe-area-inset-right))}
-#duzelt{right:calc(78px + env(safe-area-inset-right))}
-#garajAc{right:calc(134px + env(safe-area-inset-right))}
-#ucakAl{right:calc(190px + env(safe-area-inset-right))}
+.kck.kck{width:44px;height:44px;font-size:20px}
+#kamera,#duzelt,#garajAc,#ucakAl{top:8px}
+#kamera{right:calc(150px + env(safe-area-inset-right))}
+#duzelt{right:calc(200px + env(safe-area-inset-right))}
+#garajAc{right:calc(250px + env(safe-area-inset-right))}
+#ucakAl{right:calc(300px + env(safe-area-inset-right))}
 #harita{z-index:2;position:fixed;left:calc(10px + env(safe-area-inset-left));top:8px;width:104px;height:104px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px #0008}
 #gorev{position:fixed;left:calc(10px + env(safe-area-inset-left));top:122px;background:#0f172a99;border-left:4px solid #f59e0b;border-radius:8px;padding:5px 10px;font-size:13px;font-weight:700;line-height:1.6;white-space:pre;pointer-events:none}
 #ust{position:fixed;right:calc(10px + env(safe-area-inset-right));top:8px;text-align:right;text-shadow:0 1px 4px #000;pointer-events:none}
@@ -36,7 +37,7 @@ button.bas{background:#f59e0bcc}
 #hiz small{font-size:12px}
 #benzin{width:110px;height:9px;background:#0f172a99;border-radius:5px;overflow:hidden;margin-left:auto}
 #benzin i{display:block;height:100%;width:100%;background:#22c55e}
-#ad{position:fixed;top:14px;left:50%;transform:translateX(-50%);font-weight:800;font-size:19px;text-shadow:0 1px 5px #000;white-space:nowrap;pointer-events:none}
+#ad{position:fixed;top:58px;left:50%;transform:translateX(-50%);font-weight:800;font-size:19px;text-shadow:0 1px 5px #000;white-space:nowrap;pointer-events:none}
 #garaj[hidden]{display:none}
 #garaj button{position:fixed;border-radius:12px;font-size:15px;min-height:46px;padding:6px 12px;z-index:3}
 #kapat{right:calc(10px + env(safe-area-inset-right));top:8px;background:#b91c1c}
@@ -79,7 +80,6 @@ body.gazli #kol{display:block}
 body.gazli #gaz,body.gazli #fren,body.garajda #kol,body.foto #kol{display:none!important}
 body.gazli #yukari{right:calc(130px + env(safe-area-inset-right));bottom:82px}
 body.gazli #asagi{right:calc(130px + env(safe-area-inset-right));bottom:14px}
-body.su #duzelt{bottom:96px}
 body.su #garajAc,body.su #ucakAl,body.su #benzin{display:none}
 #bin{display:block;left:50%;bottom:120px;transform:translateX(-50%);border-radius:24px;padding:0 22px;height:48px;font-size:17px;background:#1d4ed8;white-space:nowrap}
 #bin[hidden],body.garajda #bin,body.garajda #gorevAc{display:none}
@@ -132,9 +132,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button><button id="mTeker"></button><button id="mSpoyler"></button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-27-233234"></script>
-<script src="../araba/insan.js?v=2026-12-27-233234"></script>
-<script src="modeller.js?v=2026-12-27-233234"></script>
+<script src="../araba/arac.js?v=2026-12-27-234231"></script>
+<script src="../araba/insan.js?v=2026-12-27-234231"></script>
+<script src="modeller.js?v=2026-12-27-234231"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
