@@ -936,32 +936,39 @@ function karaya(x, z, bak){
 const zeminY = (x, z) => Math.max(yukseklik(x, z), 0);
 function ucagaBin(){
   if(filoSecili('ucak') < 0) return duyur('Önce 🚗 garajdan ✈️ uçak satın al');
-  const x = p.x, z = p.z, bak = yon; mod('ucak'); p.set(x, zeminY(x, z), z); yon = kamYon.a = bak; duyur('✈️ ▲ hızlan, sonra ⬆ ile kalk');
+  const x = p.x, z = p.z, bak = yon; mod('ucak'); p.set(x, zeminY(x, z), z); yon = kamYon.a = bak; duyur('✈️ ▲ (I) hızlan, ⬆ (S) ile kalk');
 }
 $('ucakAl').onclick = () => { if(!$('garaj').hidden) return; if(tip !== 'kara') return duyur('Önce arabana dön'); if(yukseklik(p.x, p.z) < 0.3) return duyur('Burada olmaz'); ucagaBin(); };
 function gemiyeBin(l){ if(filoSecili('gemi') < 0) return duyur('Önce 🚗 garajdan 🚢 gemi satın al'); mod('gemi'); p.set(l.sx, 0, l.sz); yon = kamYon.a = Math.atan2(-Math.cos(l.a), -Math.sin(l.a)); duyur('⛴️ Başka bir iskeleye yanaş'); }
-function ucakSur(dt){
-  const gaz = bas.gaz || tus.w || tus.arrowup, fren = bas.fren || tus.s || tus.arrowdown, yukari = bas.yukari || tus.i, asagi = bas.asagi || tus.k;
+let dusuyor = false;
+function ucakSur(dt){ // I/K hız · S burun yukarı · W burun aşağı
+  const gaz = bas.gaz || tus.i, fren = bas.fren || tus.k, yukari = bas.yukari || tus.s || tus.arrowdown, asagi = bas.asagi || tus.w || tus.arrowup;
   const don = (bas.sol || tus.a || tus.arrowleft ? 1 : 0) - (bas.sag || tus.d || tus.arrowright ? 1 : 0);
   const yerde = p.y <= zeminY(p.x, p.z) + 0.4;
   const enHiz = UCAKLAR[filoSecili('ucak')].hiz;
   if(gaz) hiz += enHiz * 0.19 * dt;
   if(fren) hiz -= (yerde ? 26 : 14) * dt;
   if(yerde && !gaz && !fren) hiz -= Math.min(hiz, 4 * dt);
-  hiz = sik(hiz, yerde ? 0 : 24, enHiz);
+  if(!yerde && !gaz && !fren) hiz -= 3 * dt;                 // motor gücü yoksa süzülürken yavaşlar
   donus += (don - donus) * Math.min(1, dt * 4);
   yon += donus * (yerde ? Math.min(1, hiz / 8) * 1.1 : 0.85) * dt;
   p.x = sik(p.x - Math.sin(yon) * hiz * dt, -YARI + 5, YARI - 5); p.z = sik(p.z - Math.cos(yon) * hiz * dt, -YARI + 5, YARI - 5);
   const tirman = hiz > 28 && yukari ? 15 : !yerde && asagi ? -15 : 0;
-  p.y = Math.min(170, p.y + tirman * dt);
+  if(!yerde) hiz += (tirman > 0 ? -4 : tirman < 0 ? 10 : 0) * dt; // tırmanınca yavaşlar, dalınca hızlanır
+  hiz = sik(hiz, 0, enHiz);
+  const suzul = !yerde && hiz < 32 ? (32 - hiz) * 0.4 : 0;    // yavaşsa alçalır
+  dikey = !yerde && hiz < 18 ? Math.min(30, dikey + 12 * dt) : yerde ? 0 : Math.max(0, dikey - 20 * dt); // çok yavaşsa düşer
+  if(dikey > 3 && !dusuyor) duyur('⚠️ Çok yavaşsın, düşüyorsun! Hızlan');
+  dusuyor = dikey > 3;
+  p.y = Math.min(170, p.y + (tirman - suzul - dikey) * dt);
   const zemin_ = zeminY(p.x, p.z), kara_ = yukseklik(p.x, p.z) > 0.3;
   if((yerde && tirman <= 0) || p.y <= zemin_ + 0.05){
     if(!kara_){ karaya(PARK.x, PARK.z, 0); return duyur('💥 Uçak suya düştü! Havaalanındasın'); }
-    if(!yerde && hiz >= 55){ karaya(PARK.x, PARK.z, 0); return duyur('💥 Çok hızlı indin! Havaalanındasın'); }
+    if(!yerde && (hiz >= 55 || dikey > 10)){ karaya(PARK.x, PARK.z, 0); return duyur('💥 Sert indin! Havaalanındasın'); }
     if(!yerde) duyur('🛬 İndin!');
     p.y = zemin_;
   }
-  egimB += ((tirman > 0 ? 0.22 : tirman < 0 ? -0.2 : 0) - egimB) * Math.min(1, dt * 3);
+  egimB += ((dikey > 3 ? -0.6 : tirman > 0 ? 0.22 : tirman < 0 ? -0.2 : 0) - egimB) * Math.min(1, dt * 3);
   egimY = p.y > 3 ? donus * 0.45 : 0;
   jip.rotation.set(egimB, yon, egimY, 'YXZ');
   const pv = jip.children[0].getObjectByName('pervane');
