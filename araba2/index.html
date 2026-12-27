@@ -57,6 +57,19 @@ body.garajda .sur,body.garajda .kck,body.garajda #harita,body.garajda #gorev,bod
 #yukari{right:calc(20px + env(safe-area-inset-right))}
 #asagi{right:calc(110px + env(safe-area-inset-right))}
 body.ucak #yukari,body.ucak #asagi{display:block}
+/* uçak gaz kolu */
+#kol{display:none;position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:10px;width:108px;height:176px;touch-action:none;z-index:2;
+  border-radius:40px 40px 14px 14px;background:linear-gradient(#8b93a1,#5b6472);box-shadow:0 4px 10px #0008,inset 0 2px 0 #fff5}
+#kol .yuva{position:absolute;top:24px;bottom:38px;width:12px;border-radius:6px;background:#1f2937}
+#kol .tut{position:absolute;bottom:38px;width:30px;height:46px;pointer-events:none;will-change:transform}
+#kol .tut::before{content:'';position:absolute;left:9px;top:14px;width:12px;height:32px;border-radius:5px;background:linear-gradient(90deg,#4b5563,#9ca3af,#4b5563)}
+#kol .tut::after{content:'';position:absolute;left:-4px;top:0;width:38px;height:22px;border-radius:9px;background:linear-gradient(#fff,#cbd5e1 60%,#94a3b8);box-shadow:0 3px 4px #0007}
+#kol b{position:absolute;bottom:10px;width:16px;height:16px;border-radius:4px;background:#1f2937}
+#kol span{position:absolute;left:0;right:0;top:5px;text-align:center;font-size:11px;font-weight:800;pointer-events:none}
+body.gazli #kol{display:block}
+body.gazli #gaz,body.gazli #fren,body.garajda #kol,body.foto #kol{display:none!important}
+body.gazli #yukari{right:calc(130px + env(safe-area-inset-right));bottom:82px}
+body.gazli #asagi{right:calc(130px + env(safe-area-inset-right));bottom:14px}
 body.su #duzelt{bottom:96px}
 body.su #garajAc,body.su #ucakAl,body.su #benzin{display:none}
 #bin{display:block;left:50%;bottom:120px;transform:translateX(-50%);border-radius:24px;padding:0 22px;height:48px;font-size:17px;background:#1d4ed8;white-space:nowrap}
@@ -88,6 +101,7 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="fps"></div>
 <div id="ad"></div>
 <button class="sur" id="sol">◀</button><button class="sur" id="sag">▶</button>
+<div id="kol"><span>GAZ 0%</span><i class="yuva" style="left:26px"></i><i class="yuva" style="right:26px"></i><i class="tut" style="left:17px"></i><i class="tut" style="right:17px"></i><b style="left:22px"></b><b style="left:46px"></b><b style="right:22px"></b></div>
 <button class="sur" id="fren">▼</button><button class="sur" id="gaz">▲</button>
 <button class="kck" id="kamera">🎥</button><button class="kck" id="duzelt">🔄</button><button class="kck" id="garajAc">🚗</button><button class="kck" id="ucakAl">✈️</button>
 <button id="ac" hidden></button>
@@ -926,7 +940,7 @@ function modelKoy(m){ jip.remove(jip.children[0]); jip.add(m); }
 function mod(yeni){
   tip = yeni; hiz = 0; dikey = 0; egimB = egimY = 0; donus = 0;
   for(const k in bas) bas[k] = false;
-  document.body.classList.toggle('ucak', tip === 'ucak' || tip === 'heli'); heliDuran.visible = tip !== 'heli'; document.body.classList.toggle('su', tip !== 'kara');
+  document.body.classList.toggle('ucak', tip === 'ucak' || tip === 'heli'); document.body.classList.toggle('gazli', tip === 'ucak'); kolAyarla(0); heliDuran.visible = tip !== 'heli'; document.body.classList.toggle('su', tip !== 'kara');
   if(tip === 'kara') aracSec(durum.arac);
   else { for(const a of ARACLAR2) if(a.romork) a.romork.dorse.visible = false; modelKoy(tip === 'heli' ? heliModel : filoModel(tip, filoSecili(tip))); }
 }
@@ -936,20 +950,33 @@ function karaya(x, z, bak){
 const zeminY = (x, z) => Math.max(yukseklik(x, z), 0);
 function ucagaBin(){
   if(filoSecili('ucak') < 0) return duyur('Önce 🚗 garajdan ✈️ uçak satın al');
-  const x = p.x, z = p.z, bak = yon; mod('ucak'); p.set(x, zeminY(x, z), z); yon = kamYon.a = bak; duyur('✈️ ▲ (I) hızlan, ⬆ (S) ile kalk');
+  const x = p.x, z = p.z, bak = yon; mod('ucak'); p.set(x, zeminY(x, z), z); yon = kamYon.a = bak; duyur('✈️ Gaz kolunu ileri it (I), ⬆ (S) ile kalk');
 }
 $('ucakAl').onclick = () => { if(!$('garaj').hidden) return; if(tip !== 'kara') return duyur('Önce arabana dön'); if(yukseklik(p.x, p.z) < 0.3) return duyur('Burada olmaz'); ucagaBin(); };
 function gemiyeBin(l){ if(filoSecili('gemi') < 0) return duyur('Önce 🚗 garajdan 🚢 gemi satın al'); mod('gemi'); p.set(l.sx, 0, l.sz); yon = kamYon.a = Math.atan2(-Math.cos(l.a), -Math.sin(l.a)); duyur('⛴️ Başka bir iskeleye yanaş'); }
-let dusuyor = false;
-function ucakSur(dt){ // I/K hız · S burun yukarı · W burun aşağı
-  const gaz = bas.gaz || tus.i, fren = bas.fren || tus.k, yukari = bas.yukari || tus.s || tus.arrowdown, asagi = bas.asagi || tus.w || tus.arrowup;
+let dusuyor = false, gazKol = 0;
+const kolEl = $('kol'), kolTut = kolEl.querySelectorAll('.tut'), kolYazi = kolEl.querySelector('span');
+let kolSon = 0, kolParmak = null;
+function kolAyarla(v){
+  gazKol = sik(v, 0, 1);
+  const y = Math.round(gazKol * 100);
+  if(y === kolSon) return;
+  kolSon = y; kolYazi.textContent = 'GAZ ' + y + '%';
+  for(const t of kolTut) t.style.transform = 'translateY(' + -Math.round(gazKol * 68) + 'px)';
+}
+const kolDokun = e => { e.preventDefault(); const r = kolEl.getBoundingClientRect(); kolAyarla(1 - (e.clientY - r.top - 45) / 68); };
+kolEl.addEventListener('pointerdown', e => { kolParmak = e.pointerId; kolEl.setPointerCapture(e.pointerId); kolDokun(e); });
+kolEl.addEventListener('pointermove', e => { if(e.pointerId === kolParmak) kolDokun(e); });
+for(const o of ['pointerup', 'pointercancel', 'lostpointercapture']) kolEl.addEventListener(o, e => { if(e.pointerId === kolParmak) kolParmak = null; });
+function ucakSur(dt){ // gaz kolu (I/K) hız · S burun yukarı · W burun aşağı
+  const yukari = bas.yukari || tus.s || tus.arrowdown, asagi = bas.asagi || tus.w || tus.arrowup;
+  if(tus.i || tus.k) kolAyarla(gazKol + (tus.i ? 0.6 : -0.6) * dt);
   const don = (bas.sol || tus.a || tus.arrowleft ? 1 : 0) - (bas.sag || tus.d || tus.arrowright ? 1 : 0);
   const yerde = p.y <= zeminY(p.x, p.z) + 0.4;
   const enHiz = UCAKLAR[filoSecili('ucak')].hiz;
-  if(gaz) hiz += enHiz * 0.19 * dt;
-  if(fren) hiz -= (yerde ? 26 : 14) * dt;
-  if(yerde && !gaz && !fren) hiz -= Math.min(hiz, 4 * dt);
-  if(!yerde && !gaz && !fren) hiz -= 3 * dt;                 // motor gücü yoksa süzülürken yavaşlar
+  const hedefHiz = gazKol * enHiz; // kol nerede duruyorsa hız oraya gider
+  if(hiz < hedefHiz) hiz = Math.min(hedefHiz, hiz + enHiz * 0.19 * dt);
+  else hiz = Math.max(hedefHiz, hiz - (yerde ? 26 : gazKol < 0.05 ? 14 : 7) * dt);
   donus += (don - donus) * Math.min(1, dt * 4);
   yon += donus * (yerde ? Math.min(1, hiz / 8) * 1.1 : 0.85) * dt;
   p.x = sik(p.x - Math.sin(yon) * hiz * dt, -YARI + 5, YARI - 5); p.z = sik(p.z - Math.cos(yon) * hiz * dt, -YARI + 5, YARI - 5);
