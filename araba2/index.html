@@ -645,11 +645,7 @@ const ARACLAR2 = [{ad: '🚙 Arazi Jipi', fiyat: 0, hiz: 26, arazi: 0.8, camur: 
 ARACLAR2.push(
   {ad: '🚚 Kamyon + römork', fiyat: 9000, hiz: 24, arazi: 0.65, camur: 6, tekerR: 0.56, yap: r => kamyonModeli(r || 0x1d4ed8), romork: {boy: 4, renk: 0xc98a1c, dorse: null}},
   {ad: '🚛 Tır + dorse', fiyat: 16000, hiz: 26, arazi: 0.6, camur: 5, tekerR: 0.56, yap: r => kamyonModeli(r || 0xb91c1c), romork: {boy: 8, renk: 0xe5e7eb, dorse: null}});
-// döner oyunundaki motorlar ve diğer araçlar
-for(const [id, ad, fiyat, hiz, renk] of [
-  ['scooter', '🛵 Vespa Scooter', 700, 20, '#38bdf8'], ['kurye_motor', '🛵 Honda PCX Kurye', 1500, 25, '#dc2626'],
-  ['chopper_motor', '🏍️ Harley Chopper', 6500, 33, '#111827'], ['yaris_motor', '🏍️ Yamaha R6', 15000, 50, '#1d4ed8'], ['cross_motor', '🏍️ KTM Enduro', 7500, 32, '#f97316']])
-  ARACLAR2.push({ad, fiyat, hiz, arazi: id === 'cross_motor' ? 0.8 : 0.5, camur: id === 'cross_motor' ? 6 : 3, tekerR: 0.36, sade: true, goz: [0, 1.95, -0.5], yap: r => donerArabasi.motor(id, r || renk)});
+// döner oyunundaki diğer araçlar
 ARACLAR2.push(
   {ad: '🚓 Polis arabası', fiyat: 7000, hiz: 40, arazi: 0.55, camur: 4, tekerR: 0.4, sade: true, goz: [-0.35, 2.05, -0.55], yap: r => polisModeli(r || '#111827')},
   {ad: '🛡️ Zırhlı para aracı', fiyat: 13000, hiz: 24, arazi: 0.65, camur: 6, tekerR: 0.56, sade: true, goz: [-0.45, 2.3, -3.4], yap: r => zirhliModeli(r || 0x111827)},
@@ -732,6 +728,12 @@ for(const k of kopruler){
 const oku = (k, v) => { const s = localStorage.getItem('araba2_' + k); return s === null ? v : Number(s); };
 const yaz = (k, v) => localStorage.setItem('araba2_' + k, v);
 const durum = {para: oku('para', 0), motor: oku('motor', 0), teker: oku('teker', 0), boya: oku('boya', 0), acik: oku('acik', 1), sahip: oku('sahip', 1), arac: oku('arac', 0)};
+if(!oku('motosil', 0)){ // motorlar kaldırıldı (eski sıra 19-23): parası geri, sonraki araçlar 5 sıra öne
+  const m = durum.sahip;
+  [700, 1500, 6500, 15000, 7500].forEach((f, i) => { if(m >> (19 + i) & 1) durum.para += f; });
+  durum.sahip = (m & 0x7ffff) | (m >>> 24) << 19; durum.arac = durum.arac < 19 ? durum.arac : durum.arac < 24 ? 0 : durum.arac - 5;
+  yaz('para', durum.para); yaz('sahip', durum.sahip); yaz('arac', durum.arac); yaz('motosil', 1);
+}
 aracSec(durum.arac);
 ADALAR.forEach((a, i) => { a.alinan = oku('bayrak' + i, 0); a.bayrak.forEach((b, j) => { b.g.visible = !(a.alinan >> j & 1); }); });
 const acik = i => !!(durum.acik >> i & 1);
