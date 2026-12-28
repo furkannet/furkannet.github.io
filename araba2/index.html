@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-28-235807';
+const SURUM = '2026-12-29-002116';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -143,9 +143,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-28-235807"></script>
-<script src="../araba/insan.js?v=2026-12-28-235807"></script>
-<script src="modeller.js?v=2026-12-28-235807"></script>
+<script src="../araba/arac.js?v=2026-12-29-002116"></script>
+<script src="../araba/insan.js?v=2026-12-29-002116"></script>
+<script src="modeller.js?v=2026-12-29-002116"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -198,6 +198,18 @@ for(const a of ADALAR){ // adalar büyütülür (dağlar biraz daha az yükselir
 const KOPRULER = [[0, 1], [1, 2], [1, 3], [2, 4], [4, 5]];
 const kiyiR = (ada, a) => ada.R * (1 + 0.16 * Math.sin(3 * a + ada.f) + 0.09 * Math.sin(5 * a + ada.f * 2) + 0.05 * Math.sin(11 * a));
 const tepe = (x, z) => Math.sin(x * 0.021) * Math.cos(z * 0.017) * 5 + Math.sin(x * 0.047 + z * 0.031) * 2 + Math.sin(z * 0.009 - x * 0.012) * 4;
+for(const a of ADALAR){ // ek tepeler (her birine toprak yol çıkar)
+  a.tepeler = [];
+  const d0 = a.daglar[0], da = a.f + 1.2, dr = kiyiR(a, da), sx = d0[0] + Math.cos(da) * d0[2] * 0.55, sz = d0[1] + Math.sin(da) * d0[2] * 0.55, ex = Math.cos(da) * dr, ez = Math.sin(da) * dr;
+  const dereye = (x, z) => { const t = sik(((x - sx) * (ex - sx) + (z - sz) * (ez - sz)) / ((ex - sx) ** 2 + (ez - sz) ** 2), 0, 1); return uz(x - sx - (ex - sx) * t, z - sz - (ez - sz) * t); };
+  for(let k = 0; k < 400 && a.tepeler.length < 5; k++){
+    const aci = a.f + k * 2.399, r = 80 - (k % 5) * 6, u = a.R * (0.3 + 0.55 * ((k * 0.317) % 1)), x = Math.cos(aci) * u, z = Math.sin(aci) * u;
+    if(u + r > kiyiR(a, aci) - 25 || dereye(x, z) < r + 30) continue;
+    if(a.daglar.some(q => uz(x - q[0], z - q[1]) < r + q[2] * 0.85) || a.camur.some(c => uz(x - c[0], z - c[1]) < r + c[2])) continue;
+    if([0.52, 2.62, 4.71].some(g => uz(x - Math.cos(g) * kiyiR(a, g) * 0.66, z - Math.sin(g) * kiyiR(a, g) * 0.66) < r + 30)) continue;
+    const t = [x, z, r, r * 0.3]; a.daglar.push(t); a.tepeler.push(t);
+  }
+}
 function adaBul(x, z, pay = 0){ // içinde olunan ada (yoksa null)
   for(const ada of ADALAR){
     const dx = x - ada.x, dz = z - ada.z;
@@ -276,6 +288,13 @@ for(const ada of ADALAR){
   duzle(sarmal); for(let i = sarmal.length - 2; i < sarmal.length; i++) sarmal[i][2] = sarmal[sarmal.length - 3][2]; // tepe düz biter
   const bas_ = sarmal[0], yakin = ada.yol.reduce((en, q) => Math.hypot(q[0] - bas_[0], q[1] - bas_[1]) < Math.hypot(en[0] - bas_[0], en[1] - bas_[1]) ? q : en);
   yolEkle(arasi(yakin, bas_, 0).concat(sarmal.slice(1)), false, 'patika');
+  for(const [tx, tz, r] of ada.tepeler){ // tepeye dolanarak çıkan toprak yol
+    const cx = ada.x + tx, cz = ada.z + tz, q = ada.yol.reduce((en, q) => Math.hypot(q[0] - cx, q[1] - cz) < Math.hypot(en[0] - cx, en[1] - cz) ? q : en);
+    const ac = Math.atan2(q[1] - cz, q[0] - cx), don = [];
+    for(let t = 0; t < 1; ){ const u = r * 0.8 * (1 - t) + 4, b = ac + t * Math.PI * 2.5; don.push([cx + Math.cos(b) * u, cz + Math.sin(b) * u]); t += 5 / Math.hypot(Math.PI * 2.5 * u, r * 0.8); }
+    don.push([cx, cz]); duzle(don); don[don.length - 2][2] = don[don.length - 1][2] = don[don.length - 3][2];
+    yolEkle(arasi(q, don[0], 0).concat(don.slice(1)), false, 'toprak');
+  }
 }
 const kopruler = KOPRULER.map(([i, j]) => {
   const A = ADALAR[i], B = ADALAR[j];
@@ -1909,6 +1928,45 @@ function yukGuncelle(){
   if(g.tur === 'petrol') for(const x of [-0.6, 0.6]) for(const dz of [-1.3, 0, 1.3]) koy_(M(dz ? 0xb91c1c : 0x1d4ed8), x, y + 0.6, z + dz);
   else for(const [x, yy] of [[-0.6, 0.28], [0, 0.28], [0.6, 0.28], [-0.3, 0.78], [0.3, 0.78], [0, 1.28]]) koy_(M(0x9a6b3f), x, y + yy, z);
 }
+// ===== trafik: adanın halka yolunda giden araçlar =====
+const trafik = [0, 3, 4, 7, 9, 11].map((n, i) => {
+  const m = donerArabasi(ARABALAR[n % ARABALAR.length]); m.visible = false; scene.add(m);
+  return {m, teker: m.children.filter(q => q.name === 'wheel'), ada: null, i: 0, yon: i % 2 ? 1 : -1, hiz: 0, istek: 11 + i, x: 0, z: 0, no: i};
+});
+function trafikKoy(t, ada){ // oyuncunun biraz uzağına
+  let en = 0, u = Infinity;
+  for(let i = 0; i < 900; i += 6){ const q = ada.yol[i], v = (q[0] - p.x) ** 2 + (q[1] - p.z) ** 2; if(v < u){ u = v; en = i; } }
+  t.ada = ada; t.i = (en + (t.no % 2 ? -1 : 1) * (30 + t.no * 9) + 1800) % 900; t.hiz = t.istek;
+}
+function trafikGuncelle(dt){
+  for(const t of trafik){
+    if(t.ada !== buAda || (t.x - p.x) ** 2 + (t.z - p.z) ** 2 > 360 * 360) trafikKoy(t, buAda);
+    const l = t.ada.yol, i = t.i | 0, f = t.i - i, a = l[i], b = l[i + 1];
+    const u = uz(b[0] - a[0], b[1] - a[1]) || 1, fx = (b[0] - a[0]) / u * t.yon, fz = (b[1] - a[1]) / u * t.yon;
+    const x = a[0] + (b[0] - a[0]) * f - fz * 2.75, z = a[1] + (b[1] - a[1]) * f + fx * 2.75; // sağ şerit
+    // önünde oyuncu ya da başka araç varsa dur
+    let dur = false;
+    const onde = (ox, oz) => { const dx = ox - x, dz = oz - z, on = dx * fx + dz * fz; return on > 0 && on < 14 && Math.abs(dx * -fz + dz * fx) < 2.4; };
+    if(p.y - yukseklik(p.x, p.z) < 2 && onde(p.x, p.z)) dur = true;
+    for(const o of trafik) if(o !== t && o.yon === t.yon && onde(o.x, o.z)) dur = true;
+    t.hiz += sik((dur ? 0 : t.istek) - t.hiz, -30 * dt, 6 * dt);
+    t.i = (t.i + t.yon * t.hiz * dt / u + 900) % 900; t.x = x; t.z = z;
+    const uzak = (x - p.x) ** 2 + (z - p.z) ** 2;
+    t.m.visible = uzak < 300 * 300;
+    if(t.m.visible){
+      const y = yukseklik(x, z);
+      t.m.position.set(x, y, z); t.m.rotation.set(Math.atan2(yukseklik(x + fx * 1.4, z + fz * 1.4) - y, 1.4), Math.atan2(-fx, -fz), 0, 'YXZ');
+      for(const q of t.teker) q.rotation.x -= t.hiz * dt / 0.4;
+    }
+    // çarpışma
+    const r = tip === 'yaya' ? 2 : 3.2;
+    if((tip === 'kara' || tip === 'yaya') && !parasut && uzak < r * r && Math.abs(p.y - t.m.position.y) < 2.5){
+      const k = Math.sqrt(uzak) || 1; p.x = x + (p.x - x) / k * r; p.z = z + (p.z - z) / k * r;
+      if(tip === 'kara' && Math.abs(hiz) > 3){ hasarAl(Math.abs(hiz)); hiz *= -0.25; }
+      t.hiz = 0;
+    }
+  }
+}
 // ===== döngü =====
 const hedef = new THREE.Vector3();
 const KAMERA = [[9, 4.2], [14, 7], [4.6, 2.6]];
@@ -1926,7 +1984,7 @@ function dongu(simdi){
   if($('garaj').hidden){ if(tip === 'ucak') ucakSur(dt); else if(tip === 'gemi') gemiSur(dt, simdi / 1000); else if(tip === 'heli') heliSur(dt); else if(parasut) parasutSur(dt); else if(tip === 'yaya') yayaSur(dt); else sur(dt); vincGuncelle(dt); }
   ekGuncelle(dt, simdi / 1000);
   romorkGuncelle(dt);
-  yerGuncelle(simdi / 1000); parcaEkGuncelle(dt, simdi / 1000); yukGuncelle();
+  yerGuncelle(simdi / 1000); parcaEkGuncelle(dt, simdi / 1000); yukGuncelle(); trafikGuncelle(dt);
   havaGrup.visible = Math.hypot(p.x - 20, p.z - 720 - HZ) < 560;
   gorevGuncelle(dt, simdi / 1000);
   parcaGuncelle(p.x, p.z, 1);
