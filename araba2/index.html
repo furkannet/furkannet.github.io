@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-29-004006';
+const SURUM = '2026-12-29-004637';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -86,6 +86,7 @@ body.su #garajAc,body.su #ucakAl,body.su #benzin{display:none}
 #gorevAc{left:calc(186px + env(safe-area-inset-left));bottom:28px;width:46px;height:46px;font-size:20px}
 #gorevKutu{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#0f172af0;border-radius:16px;padding:12px;width:260px;z-index:4}
 #gorevKutu button{position:static;display:block;width:100%;min-height:46px;border-radius:12px;font-size:15px;margin:6px 0}
+#in,#korna,#nitro{bottom:98px}
 #in{left:calc(20px + env(safe-area-inset-left))}
 #korna{left:calc(76px + env(safe-area-inset-left))}
 #nitro{left:calc(132px + env(safe-area-inset-left));display:none}
@@ -143,9 +144,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-29-004006"></script>
-<script src="../araba/insan.js?v=2026-12-29-004006"></script>
-<script src="modeller.js?v=2026-12-29-004006"></script>
+<script src="../araba/arac.js?v=2026-12-29-004637"></script>
+<script src="../araba/insan.js?v=2026-12-29-004637"></script>
+<script src="modeller.js?v=2026-12-29-004637"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
