@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-28-000328';
+const SURUM = '2026-12-28-212632';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -137,9 +137,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button><button id="mTeker"></button><button id="mSpoyler"></button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-28-000328"></script>
-<script src="../araba/insan.js?v=2026-12-28-000328"></script>
-<script src="modeller.js?v=2026-12-28-000328"></script>
+<script src="../araba/arac.js?v=2026-12-28-212632"></script>
+<script src="../araba/insan.js?v=2026-12-28-212632"></script>
+<script src="modeller.js?v=2026-12-28-212632"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -175,7 +175,7 @@ function doku(n, zemin, adet, leke){
 const gri = (v, a) => 'rgba(' + v + ',' + v + ',' + v + ',' + a + ')';
 
 // ===== dünya: deniz, 6 ada, köprüler =====
-const YARI = 1100, YOL_EN = 5.5;
+const YARI = 2750, YOL_EN = 5.5, BUYUT = 2.5, HZ = 1080; // HZ: havaalanı adasının güneye kayması
 // [ad, x, z, yarıçap, şekil fazı, fiyat, çim, ikinci renk, zemin yazısı]
 const ADALAR = [
   {ad: 'Yeşil Ada', x: -550, z: 450, R: 260, f: 1, fiyat: 0, cim: 0x6a9a3c, ot: 0x88a548, cam: 220, yaprak: 130, daglar: [[0, 0, 100, 26]], camur: [[60, 60, 24]]},
@@ -185,6 +185,10 @@ const ADALAR = [
   {ad: 'Karlı Ada', x: 40, z: -620, R: 260, f: 0.4, fiyat: 8000, cim: 0xe8eef4, ot: 0xcfdbe6, cam: 260, yaprak: 0, daglar: [[0, 0, 130, 55], [110, 70, 55, 22]], camur: []},
   {ad: 'Volkan Adası', x: 640, z: -300, R: 290, f: 3.3, fiyat: 12000, cim: 0x5a4a42, ot: 0x6e5340, cam: 30, yaprak: 30, daglar: [[0, 0, 160, 70], [-120, 100, 50, 18]], camur: [[120, -110, 26]]}
 ];
+for(const a of ADALAR){ // adalar büyütülür (dağlar biraz daha az yükselir)
+  a.x *= BUYUT; a.z *= BUYUT; a.R *= BUYUT;
+  a.daglar = a.daglar.map(d => [d[0] * BUYUT, d[1] * BUYUT, d[2] * BUYUT, d[3] * 1.6]); a.camur = a.camur.map(c => c.map(v => v * BUYUT));
+}
 const KOPRULER = [[0, 1], [1, 2], [1, 3], [2, 4], [4, 5]];
 const kiyiR = (ada, a) => ada.R * (1 + 0.16 * Math.sin(3 * a + ada.f) + 0.09 * Math.sin(5 * a + ada.f * 2) + 0.05 * Math.sin(11 * a));
 const tepe = (x, z) => Math.sin(x * 0.021) * Math.cos(z * 0.017) * 5 + Math.sin(x * 0.047 + z * 0.031) * 2 + Math.sin(z * 0.009 - x * 0.012) * 4;
@@ -196,7 +200,7 @@ function adaBul(x, z, pay = 0){ // içinde olunan ada (yoksa null)
   }
   return null;
 }
-const HAVA = {x1: -180, x2: 220, z1: 660, z2: 780}; // havaalanı adası
+const HAVA = {x1: -180, x2: 220, z1: 660 + HZ, z2: 780 + HZ}; // havaalanı adası
 const havaIci = (x, z, pay = 0) => x > HAVA.x1 - pay && x < HAVA.x2 + pay && z > HAVA.z1 - pay && z < HAVA.z2 + pay;
 function ham(x, z){ // yolsuz arazi; deniz tabanı -5
   if(havaIci(x, z)) return -1 + 3.5 * sik(Math.min(x - HAVA.x1, HAVA.x2 - x, z - HAVA.z1, HAVA.z2 - z) / 8, 0, 1);
@@ -237,7 +241,7 @@ function yolBul(x, z){ // en yakın yol parçası: uzaklık ve yükseklik
 }
 const yolUzak = (x, z) => yolBul(x, z).u;
 for(const ada of ADALAR){
-  const n = 360, l = [];
+  const n = 900, l = [];
   for(let i = 0; i < n; i++){
     const a = i / n * Math.PI * 2, r = kiyiR(ada, a) * 0.66, x = ada.x + r * Math.cos(a), z = ada.z + r * Math.sin(a);
     l.push([x, z, Math.max(2.4, ham(x, z))]);
@@ -255,8 +259,8 @@ const kopruler = KOPRULER.map(([i, j]) => {
   return {a: i, b: j, nokta: l, boy};
 });
 { // havaalanı köprüsü
-  const a = ADALAR[0].yol.reduce((en, q) => Math.hypot(q[0] + 170, q[1] - 700) < Math.hypot(en[0] + 170, en[1] - 700) ? q : en);
-  const b = [HAVA.x1 + 14, 700, 2.5], boy = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(boy / 6), l = [];
+  const a = ADALAR[0].yol.reduce((en, q) => Math.hypot(q[0] + 170, q[1] - 700 - HZ) < Math.hypot(en[0] + 170, en[1] - 700 - HZ) ? q : en);
+  const b = [HAVA.x1 + 14, 700 + HZ, 2.5], boy = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(boy / 6), l = [];
   for(let k = 0; k <= n; k++){ const t = k / n; l.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t + Math.sin(Math.PI * t) * 4]); }
   yolEkle(l, true); kopruler.push({a: 0, b: 0, nokta: l, boy});
 }
@@ -267,7 +271,7 @@ for(const ada of ADALAR){
     const a = i / 24 * Math.PI * 2, r = kiyiR(ada, a), x = ada.x + Math.cos(a) * r, z = ada.z + Math.sin(a) * r;
     let u = 999;
     for(const k of kopruler) for(const q of k.nokta) u = Math.min(u, Math.hypot(q[0] - x, q[1] - z));
-    u = Math.min(u, Math.hypot(x - 20, z - 720), 140) - Math.hypot(x, z - 0) * 0.01;
+    u = Math.min(u, Math.hypot(x - 20, z - 720 - HZ), 140) - Math.hypot(x, z - 0) * 0.01;
     if(u > puan){ puan = u; en = a; }
   }
   const r = kiyiR(ada, en), c = Math.cos(en), s_ = Math.sin(en);
@@ -291,8 +295,8 @@ function yukseklik(x, z){
 const denizDoku = doku(128, '#dfe7ec', 420, i => [i % 3 ? 'rgba(255,255,255,0.22)' : 'rgba(120,150,175,0.25)', rast(6, 26), rast(1, 2.4)]);
 { // kıyıda turkuaz, açıkta koyu mavi
   const m = new THREE.MeshLambertMaterial({vertexColors: true, map: denizDoku}), sig = new THREE.Color(0x4fc6cc), derin = new THREE.Color(0x1d6cab), c = new THREE.Color();
-  for(let bx = -1540; bx < 1540; bx += 440) for(let bz = -1540; bz < 1540; bz += 440){
-    const g = new THREE.PlaneGeometry(440, 440, 18, 18).rotateX(-Math.PI / 2).translate(bx + 220, 0, bz + 220), a = g.attributes.position, uv = g.attributes.uv, renk = [];
+  for(let bx = -3300; bx < 3300; bx += 660) for(let bz = -3300; bz < 3300; bz += 660){
+    const g = new THREE.PlaneGeometry(660, 660, 24, 24).rotateX(-Math.PI / 2).translate(bx + 330, 0, bz + 330), a = g.attributes.position, uv = g.attributes.uv, renk = [];
     for(let k = 0; k < a.count; k++){
       const x = a.getX(k), z = a.getZ(k); let u = Math.hypot(Math.max(HAVA.x1 - x, 0, x - HAVA.x2), Math.max(HAVA.z1 - z, 0, z - HAVA.z2));
       for(const ada of ADALAR){ const dx = x - ada.x, dz = z - ada.z, h = uz(dx, dz); if(h < ada.R * 1.31 + 75) u = Math.min(u, h - kiyiR(ada, Math.atan2(dz, dx))); }
@@ -311,10 +315,10 @@ function araziRengi(x, z, y, ada, g){ // hem 3D arazi hem harita
   const c = RENK.c;
     c.setHex(ada.cim).lerp(RENK.d.setHex(ada.ot), sik(g + 0.5, 0, 1));
     if(y < 1.6) c.lerp(RENK.kum, sik((1.6 - y) / 0.8, 0, 1));
-    const yuk = ada.ad === 'Volkan Adası' ? 24 : 17;
+    const yuk = ada.ad === 'Volkan Adası' ? 38 : 27;
     if(y > yuk) c.lerp(ada.ad === 'Volkan Adası' ? RENK.kul : RENK.kaya, sik((y - yuk) / 9, 0, 1));
-    if(ada.ad === 'Volkan Adası' && y > 66) c.copy(RENK.lav);
-    if(ada.ad === 'Karlı Ada' && y > 30) c.copy(RENK.kar);
+    if(ada.ad === 'Volkan Adası' && y > 105) c.copy(RENK.lav);
+    if(ada.ad === 'Karlı Ada' && y > 48) c.copy(RENK.kar);
     const u = yolUzak(x, z);
     if(u < 11 && y > 1) c.lerp(RENK.toprak, sik((11 - u) / 5, 0, 1));
     if(camurda(x, z)) c.copy(RENK.camur);
@@ -342,19 +346,23 @@ function parcaGuncelle(px, pz, sinir){ // kare başına en çok "sinir" parça k
   for(const q of parcalar){
     const uzak = Math.hypot(q.x + PARCA / 2 - px, q.z + PARCA / 2 - pz);
     if(!q.mesh && uzak < 390 && sinir > 0){ parcaKur(q); sinir--; }
+    if(q.mesh && uzak > 700){ scene.remove(q.mesh); q.mesh.geometry.dispose(); q.mesh = null; }
     if(q.mesh) q.mesh.visible = uzak < 410;
   }
 }
 // ===== yollar: asfalt, kenar ve orta çizgiler =====
 const yolM = {0x565a62: new THREE.MeshLambertMaterial({color: 0x74787f, map: (() => { const d = doku(128, '#d8d8d8', 2200, i => [gri(i % 2 ? 255 : 110, 0.2), rast(1, 2.5), rast(1, 2.5)]), g = d.image.getContext('2d'); for(const x of [24, 84]){ g.fillStyle = gri(60, 0.13); g.fillRect(x, 0, 22, 128); g.fillRect(x + 4, 0, 14, 128); } return d; })(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2})};
 function serit(yol, kay, en, renk, yuk){
+  for(let bas_ = 0; bas_ < yol.nokta.length - 1; bas_ += 60) dilim(yol, kay, en, renk, yuk, bas_, Math.min(yol.nokta.length - 1, bas_ + 60));
+}
+function dilim(yol, kay, en, renk, yuk, bas_, son_){
   const yer = [], sira = [], uv = [], l = yol.nokta, n = l.length; let boy = 0;
-  for(let i = 0; i < n; i++){
+  for(let i = bas_; i <= son_; i++){
     const [x, z] = l[i], [ax, az] = l[i ? i - 1 : (yol.kopru ? 0 : n - 2)], [bx, bz] = l[i < n - 1 ? i + 1 : (yol.kopru ? i : 1)];
     const u = Math.hypot(bx - ax, bz - az), nx = (bz - az) / u, nz = -(bx - ax) / u;
-    if(i) boy += Math.hypot(x - l[i - 1][0], z - l[i - 1][1]); uv.push(0, boy / 6, 1, boy / 6);
+    if(i > bas_) boy += Math.hypot(x - l[i - 1][0], z - l[i - 1][1]); uv.push(0, boy / 6, 1, boy / 6);
     for(const s of [kay - en / 2, kay + en / 2]){ const px = x + nx * s, pz = z + nz * s; yer.push(px, yukseklik(px, pz) + yuk, pz); }
-    if(i){ const b = i * 2; sira.push(b - 2, b - 1, b, b - 1, b + 1, b); }
+    if(i > bas_){ const b = (i - bas_) * 2; sira.push(b - 2, b - 1, b, b - 1, b + 1, b); }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(yer, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -435,10 +443,11 @@ for(const ada of ADALAR){
   const grup = new THREE.Group(); scene.add(grup); ada.grup = grup;
   const serp = (adet, buyuk, kucuk, yari) => {
     const l = [];
+    adet *= 4; // büyük adada daha çok bitki
     for(let n = 0; l.length < adet && n < adet * 8; n++){
       const x = ada.x + rast(-ada.R * 1.3, ada.R * 1.3), z = ada.z + rast(-ada.R * 1.3, ada.R * 1.3), o = rast(kucuk, buyuk);
       if(!adaBul(x, z, -16) || havaIci(x, z, 12) || Math.hypot(x - ada.liman.x, z - ada.liman.z) < 26 || yolUzak(x, z) < 13 || camurda(x, z)) continue;
-      const y = arazi(x, z); if(y > 45) continue;
+      const y = arazi(x, z); if(y > 72) continue;
       l.push([x, y - 0.15, z, rast(0, 6), o]);
       if(yari) engelEkle(x, z, yari * o);
     }
@@ -481,7 +490,7 @@ for(const ada of ADALAR){
 }
 
 // ===== havaalanı ve iskeleler =====
-const havaGrup = new THREE.Group(); scene.add(havaGrup); havaGrup.add(MODEL.havaalani());
+const havaGrup = new THREE.Group(); havaGrup.position.z = HZ; scene.add(havaGrup); havaGrup.add(MODEL.havaalani());
 function iskeleKur(){
   let ilk = null;
   for(const ada of ADALAR){
@@ -579,7 +588,7 @@ const altinGeo = new THREE.CylinderGeometry(0.6, 0.6, 0.16, 12).rotateX(Math.PI 
 ADALAR.forEach((ada, no) => {
   ada.altin = [];
   for(let i = 0; i < 30; i++){
-    const [x, z] = ada.yol[i * 12 + 6], k = i % 4 === 3 ? rast(-14, 16) : 0, r = Math.hypot(x - ada.x, z - ada.z), ax = x + (x - ada.x) / r * k, az = z + (z - ada.z) / r * k;
+    const [x, z] = ada.yol[i * 30 + 15], k = i % 4 === 3 ? rast(-14, 16) : 0, r = Math.hypot(x - ada.x, z - ada.z), ax = x + (x - ada.x) / r * k, az = z + (z - ada.z) / r * k;
     ada.altin.push({x: ax, z: az, y: yukseklik(ax, az) + 1.2, sonra: 0});
   }
   ada.altinMesh = new THREE.InstancedMesh(altinGeo, altinM, 30); ada.altinMesh.frustumCulled = false; ada.grup.add(ada.altinMesh);
@@ -595,10 +604,13 @@ ADALAR.forEach((ada, no) => {
     return {x, z, g};
   });
   // benzinlik: yolun dışında
-  const [x, z] = ada.yol[90], u = Math.hypot(x - ada.x, z - ada.z), bx = x + (x - ada.x) / u * 11, bz = z + (z - ada.z) / u * 11, g = new THREE.Group();
-  g.position.set(bx, yukseklik(bx, bz), bz); ada.grup.add(g);
-  g.rotation.y = Math.atan2(x - ada.x, z - ada.z); g.add(istasyon.clone());
-  engelEkle(bx, bz, 0.7); ada.benzin = {x: bx, z: bz};
+  ada.benzinler = [75, 375, 675].map(sira => {
+    const [x, z] = ada.yol[sira], u = Math.hypot(x - ada.x, z - ada.z), bx = x + (x - ada.x) / u * 11, bz = z + (z - ada.z) / u * 11, g = new THREE.Group();
+    g.position.set(bx, yukseklik(bx, bz), bz); ada.grup.add(g);
+    g.rotation.y = Math.atan2(x - ada.x, z - ada.z); g.add(istasyon.clone());
+    engelEkle(bx, bz, 0.7); return {x: bx, z: bz};
+  });
+  ada.benzin = ada.benzinler[0];
 });
 // kilitli adaların köprü başında kapı
 for(const k of kopruler){
@@ -808,7 +820,7 @@ function romorkGuncelle(dt){
 }
 // ---- uçak ve gemi ----
 let tip = 'kara', binTur = '';
-const PARK = {x: -125, z: 752};
+const PARK = {x: -125, z: 752 + HZ};
 function modelKoy(m){ jip.remove(jip.children[0]); jip.add(m); }
 function mod(yeni){
   document.body.classList.remove('yaya'); $('in').textContent = '🚶';
@@ -1000,6 +1012,7 @@ function gorevGuncelle(dt, zaman){
     return;
   }
   buAda = adaBul(p.x, p.z) || buAda;
+  for(const b of buAda.benzinler) if(Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(buAda.benzin.x - p.x, buAda.benzin.z - p.z)) buAda.benzin = b; // en yakın benzinlik
   const no = ADALAR.indexOf(buAda), a_ = buAda;
   for(let i = 0; i < a_.altin.length; i++){
     const a = a_.altin[i];
@@ -1033,19 +1046,20 @@ $('ac').onclick = () => {
   durum.para -= a.fiyat; durum.acik |= 1 << teklif; yaz('acik', durum.acik); paraYaz(); kapilar(); duyur('🎉 ' + a.ad + ' açıldı!');
 };
 // ===== harita: küçük yuvarlak + dokununca büyük =====
-const OLC = 1, zemin = document.createElement('canvas'); zemin.width = zemin.height = YARI * 2 * OLC;
+const OLC = 0.4, zemin = document.createElement('canvas'); zemin.width = zemin.height = YARI * 2 * OLC;
 const hx = v => (v + YARI) * OLC;
 {
   const g = zemin.getContext('2d');
   g.fillStyle = '#2f86c9'; g.fillRect(0, 0, zemin.width, zemin.height);
+  g.scale(OLC, OLC); const hx = v => v + YARI;
   const cizgi = (renk, en, l) => { g.strokeStyle = renk; g.lineWidth = en; g.beginPath(); l.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](hx(x), hx(z))); g.stroke(); };
   const yolum = (renk, en, l) => cizgi(renk, en, l);
   const sahil = a => { g.beginPath(); for(let i = 0; i <= 120; i++){ const t = i / 120 * Math.PI * 2, r = kiyiR(a, t); g[i ? 'lineTo' : 'moveTo'](hx(a.x + r * Math.cos(t)), hx(a.z + r * Math.sin(t))); } };
   g.lineJoin = g.lineCap = 'round';
   for(const a of ADALAR){ sahil(a); g.strokeStyle = '#5fb4dd'; g.lineWidth = 46; g.stroke(); g.strokeStyle = '#8fd6e8'; g.lineWidth = 20; g.stroke(); g.fillStyle = '#e2cf8e'; g.fill(); }
-  g.fillStyle = '#7aa352'; g.fillRect(hx(HAVA.x1), hx(HAVA.z1), HAVA.x2 - HAVA.x1, HAVA.z2 - HAVA.z1); g.fillStyle = '#3f434b'; g.fillRect(hx(-165), hx(705), 370, 30);
+  g.fillStyle = '#7aa352'; g.fillRect(hx(HAVA.x1), hx(HAVA.z1), HAVA.x2 - HAVA.x1, HAVA.z2 - HAVA.z1); g.fillStyle = '#3f434b'; g.fillRect(hx(-165), hx(705 + HZ), 370, 30);
   // arazi: küçük karelerle, gölgeli kabartma (açılış hızlı olsun diye 7 m)
-  const A = 7;
+  const A = 14;
   for(const a of ADALAR) for(let x = a.x - a.R * 1.3; x < a.x + a.R * 1.3; x += A) for(let z = a.z - a.R * 1.3; z < a.z + a.R * 1.3; z += A){
     if(adaBul(x, z) !== a) continue;
     const y = ham(x, z), egim = y - ham(x - 5, z - 5), isik = sik(1 + egim * 0.09, 0.62, 1.35);
@@ -1064,7 +1078,7 @@ function haritaCiz(){
   harita.drawImage(zemin, 0, 0);
   const nokta = (x, z, r, renk) => { harita.fillStyle = renk; harita.beginPath(); harita.arc(hx(x), hx(z), r * OLC, 0, 7); harita.fill(); };
   buAda.bayrak.forEach((b, j) => { if(buAda.alinan >> j & 1) return; const dx = b.x - p.x, dz = b.z - p.z, u = Math.hypot(dx, dz), k = Math.min(1, (G_ - 12) / u); nokta(p.x + dx * k, p.z + dz * k, 8, '#f97316'); });
-  nokta(buAda.benzin.x, buAda.benzin.z, 8, '#dc2626');
+  for(const b of buAda.benzinler) nokta(b.x, b.z, 8, '#dc2626');
   nokta(buAda.liman.x, buAda.liman.z, 8, '#1d4ed8'); nokta(PARK.x, PARK.z, 9, '#e5e7eb');
   if(gorevim){ const h = gorevim.hedef, u = Math.hypot(h.x - p.x, h.z - p.z), k = Math.min(1, (G_ - 12) / u); nokta(p.x + (h.x - p.x) * k, p.z + (h.z - p.z) * k, 9, '#22c55e'); }
   harita.restore();
@@ -1081,7 +1095,7 @@ function buyukCiz(){
   bg.textAlign = 'center'; bg.textBaseline = 'middle';
   ADALAR.forEach((a, i) => {
     a.bayrak.forEach((q, j) => { if(!(a.alinan >> j & 1)) isaret(q.x, q.z, '🚩', 16); });
-    isaret(a.benzin.x, a.benzin.z, '⛽', 16); isaret(a.liman.x, a.liman.z, '⚓', 18);
+    for(const b of a.benzinler) isaret(b.x, b.z, '⛽', 16); isaret(a.liman.x, a.liman.z, '⚓', 18);
     isaret(a.x, a.z - a.R * 0.25, a.ad + (acik(i) ? '' : ' 🔒 ' + a.fiyat + '₺'), 15);
   });
   isaret(PARK.x + 90, PARK.z - 30, '✈️ Havaalanı', 16);
@@ -1089,12 +1103,12 @@ function buyukCiz(){
   bg.save(); bg.translate(X(p.x), Z(p.z)); bg.rotate(-yon); bg.fillStyle = '#a3e635'; bg.strokeStyle = '#fff'; bg.lineWidth = 3 * b;
   bg.beginPath(); bg.moveTo(0, -13 * b); bg.lineTo(9 * b, 10 * b); bg.lineTo(0, 5 * b); bg.lineTo(-9 * b, 10 * b); bg.closePath(); bg.fill(); bg.stroke(); bg.restore();
 }
-function yakinlas(k){ gor.o = sik(gor.o * k, gor.en, gor.en * 8); buyukCiz(); }
+function yakinlas(k){ gor.o = sik(gor.o * k, gor.en, gor.en * 20); buyukCiz(); }
 function kaydir(dx, dz){ gor.x = sik(gor.x - dx / gor.o, -YARI, YARI); gor.z = sik(gor.z - dz / gor.o, -YARI, YARI); }
 $('harita').onclick = () => {
   const b = Math.min(2, DPR);
   buyuk.width = innerWidth * b; buyuk.height = innerHeight * b;
-  gor.en = Math.min(buyuk.width, buyuk.height) / 1900; gor.o = gor.en; gor.x = 0; gor.z = -50;
+  gor.en = Math.min(buyuk.width, buyuk.height) / 4800; gor.o = gor.en; gor.x = 0; gor.z = -125;
   for(const k in bas) bas[k] = false; hiz = 0;
   $('buyukKutu').hidden = false; buyukCiz();
 };
@@ -1204,9 +1218,9 @@ function yayaSur(dt){
   kisi.getObjectByName('legL').rotation.x = s; kisi.getObjectByName('legR').rotation.x = -s; kisi.getObjectByName('armL').rotation.x = -s; kisi.getObjectByName('armR').rotation.x = s;
 }
 // ---- helikopter ----
-const PAD = {x: -30, z: 742}, rotor = new THREE.Group(), heliModel = MODEL.helikopter(rotor); heliModel.userData.goz = [0, 2.1, -2.5];
-const heliDuran = heliModel.clone(); heliDuran.position.set(PAD.x, 2.55, PAD.z); havaGrup.add(heliDuran);
-{ const m = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.1, 20), M(0x6b7280)); m.position.set(PAD.x, 2.54, PAD.z); havaGrup.add(m); }
+const PAD = {x: -30, z: 742 + HZ}, rotor = new THREE.Group(), heliModel = MODEL.helikopter(rotor); heliModel.userData.goz = [0, 2.1, -2.5];
+const heliDuran = heliModel.clone(); heliDuran.position.set(PAD.x, 2.55, PAD.z - HZ); havaGrup.add(heliDuran);
+{ const m = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.1, 20), M(0x6b7280)); m.position.set(PAD.x, 2.54, PAD.z - HZ); havaGrup.add(m); }
 function helikoptereBin(){ if(!heliVar()) return duyur('Önce 🚗 garajdan 🚁 helikopter satın al'); kaldir('heli', 0); mod('heli'); heliDuran.visible = false; p.set(PAD.x, 2.55, PAD.z); yon = kamYon.a = 0; duyur('🚁 ⬆ yüksel, ▲ ileri git'); }
 function heliSur(dt){
   const ileri = (bas.gaz || tus.w || tus.arrowup ? 1 : 0) - (bas.fren || tus.s || tus.arrowdown ? 1 : 0);
@@ -1588,7 +1602,7 @@ function dongu(simdi){
   if($('garaj').hidden){ if(tip === 'ucak') ucakSur(dt); else if(tip === 'gemi') gemiSur(dt, simdi / 1000); else if(tip === 'heli') heliSur(dt); else if(tip === 'yaya') yayaSur(dt); else sur(dt); }
   ekGuncelle(dt, simdi / 1000);
   romorkGuncelle(dt);
-  havaGrup.visible = Math.hypot(p.x - 20, p.z - 720) < 560;
+  havaGrup.visible = Math.hypot(p.x - 20, p.z - 720 - HZ) < 560;
   gorevGuncelle(dt, simdi / 1000);
   parcaGuncelle(p.x, p.z, 1);
   for(const a of ADALAR) a.grup.visible = Math.hypot(a.x - p.x, a.z - p.z) < a.R * 1.35 + 340;
