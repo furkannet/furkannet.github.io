@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-28-212632';
+const SURUM = '2026-12-28-213053';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -137,9 +137,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button><button id="mTeker"></button><button id="mSpoyler"></button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-28-212632"></script>
-<script src="../araba/insan.js?v=2026-12-28-212632"></script>
-<script src="modeller.js?v=2026-12-28-212632"></script>
+<script src="../araba/arac.js?v=2026-12-28-213053"></script>
+<script src="../araba/insan.js?v=2026-12-28-213053"></script>
+<script src="modeller.js?v=2026-12-28-213053"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -219,10 +219,10 @@ const camurda = (x, z) => ADALAR.some(a => a.camur.some(c => uz(x - a.x - c[0], 
 // yollar: her adada bir halka, adalar arasında köprü. Parçalar karelere dağıtılır (hızlı arama)
 const HUCRE = 32, yolKare = new Map(), yollar = [];
 const anahtar = (x, z) => (Math.floor(x / HUCRE) + 200) * 1000 + Math.floor(z / HUCRE) + 200;
-function yolEkle(nokta, kopru){
-  yollar.push({nokta, kopru});
+function yolEkle(nokta, kopru, tur){ // tur: yok=asfalt, 'toprak', 'camur', 'patika'
+  yollar.push({nokta, kopru, tur});
   for(let i = 0; i + 1 < nokta.length; i++){
-    const a = nokta[i], b = nokta[i + 1], parca = [a[0], a[1], a[2], b[0] - a[0], b[1] - a[1], b[2] - a[2], kopru, 1 / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1)];
+    const a = nokta[i], b = nokta[i + 1], parca = [a[0], a[1], a[2], b[0] - a[0], b[1] - a[1], b[2] - a[2], kopru, 1 / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1), tur];
     for(let x = Math.floor((Math.min(a[0], b[0]) - 22) / HUCRE); x <= Math.floor((Math.max(a[0], b[0]) + 22) / HUCRE); x++)
       for(let z = Math.floor((Math.min(a[1], b[1]) - 22) / HUCRE); z <= Math.floor((Math.max(a[1], b[1]) + 22) / HUCRE); z++){
         const k = (x + 200) * 1000 + z + 200; let l = yolKare.get(k); if(!l) yolKare.set(k, l = []); l.push(parca);
@@ -235,7 +235,7 @@ function yolBul(x, z){ // en yakın yol parçası: uzaklık ve yükseklik
   if(l) for(const s of l){
     const ax = x - s[0], az = z - s[1]; let t = (ax * s[3] + az * s[4]) * s[7]; t = t < 0 ? 0 : t > 1 ? 1 : t;
     const ux = ax - s[3] * t, uz2 = az - s[4] * t, u = ux * ux + uz2 * uz2;
-    if(u < enYakin){ enYakin = u; bulunan.y = s[2] + s[5] * t; bulunan.kopru = s[6]; }
+    if(u < enYakin){ enYakin = u; bulunan.y = s[2] + s[5] * t; bulunan.kopru = s[6]; bulunan.tur = s[8]; }
   }
   bulunan.u = Math.sqrt(enYakin); return bulunan;
 }
@@ -249,6 +249,27 @@ for(const ada of ADALAR){
   for(let tur = 0; tur < 12; tur++){ const e = l.map(q => q[2]); l.forEach((q, i) => { q[2] = (e[(i + n - 2) % n] + e[(i + n - 1) % n] + e[i] + e[(i + 1) % n] + e[(i + 2) % n]) / 5; }); }
   l.push(l[0].slice());
   ada.yol = l; yolEkle(l, false);
+}
+// toprak yol, çamurlu yol ve dağa dolanarak çıkan patika (iki ucu açık yollar)
+for(const ada of ADALAR){
+  const halka = a => ada.yol[Math.round((a / (Math.PI * 2) % 1 + 1) % 1 * 900)];
+  const duzle = l => { // yükseklik: araziye uyar, yumuşatılır; uçlar değişmez
+    l.forEach((q, i) => { if(q[2] === undefined) q[2] = Math.max(2.4, ham(q[0], q[1])); });
+    for(let t = 0; t < 120; t++){ const e = l.map(q => q[2]); for(let i = 2; i < l.length - 2; i++) l[i][2] = (e[i - 2] + e[i - 1] + e[i] + e[i + 1] + e[i + 2]) / 5; }
+    return l;
+  };
+  const arasi = (A, B, egri) => { // iki nokta arasında kıvrımlı yol
+    const dx = B[0] - A[0], dz = B[1] - A[1], u = Math.hypot(dx, dz), n = Math.ceil(u / 5), l = [A.slice()];
+    for(let i = 1; i < n; i++){ const t = i / n, y = Math.sin(Math.PI * t) * egri + Math.sin(Math.PI * 3 * t) * 18; l.push([A[0] + dx * t - dz / u * y, A[1] + dz * t + dx / u * y]); }
+    l.push(B.slice()); return duzle(l);
+  };
+  yolEkle(arasi(halka(ada.f), halka(ada.f + 2.3), ada.R * 0.12), false, 'toprak');
+  yolEkle(arasi(halka(ada.f + 3.2), halka(ada.f + 5.2), -ada.R * 0.1), false, 'camur');
+  const d = ada.daglar[0], mx = ada.x + d[0], mz = ada.z + d[1], a0 = ada.f + 1, sarmal = [];
+  for(let t = 0; t < 1; ){ const r = d[2] * 0.75 * (1 - t) + 6, a = a0 + t * Math.PI * 4; sarmal.push([mx + Math.cos(a) * r, mz + Math.sin(a) * r]); t += 5 / Math.hypot(Math.PI * 4 * r, d[2] * 0.75); }
+  duzle(sarmal); for(let i = sarmal.length - 2; i < sarmal.length; i++) sarmal[i][2] = sarmal[sarmal.length - 3][2]; // tepe düz biter
+  const bas_ = sarmal[0], yakin = ada.yol.reduce((en, q) => Math.hypot(q[0] - bas_[0], q[1] - bas_[1]) < Math.hypot(en[0] - bas_[0], en[1] - bas_[1]) ? q : en);
+  yolEkle(arasi(yakin, bas_, 0).concat(sarmal.slice(1)), false, 'patika');
 }
 const kopruler = KOPRULER.map(([i, j]) => {
   const A = ADALAR[i], B = ADALAR[j];
@@ -358,7 +379,7 @@ function serit(yol, kay, en, renk, yuk){
 function dilim(yol, kay, en, renk, yuk, bas_, son_){
   const yer = [], sira = [], uv = [], l = yol.nokta, n = l.length; let boy = 0;
   for(let i = bas_; i <= son_; i++){
-    const [x, z] = l[i], [ax, az] = l[i ? i - 1 : (yol.kopru ? 0 : n - 2)], [bx, bz] = l[i < n - 1 ? i + 1 : (yol.kopru ? i : 1)];
+    const [x, z] = l[i], [ax, az] = l[i ? i - 1 : (yol.kopru || yol.tur ? 0 : n - 2)], [bx, bz] = l[i < n - 1 ? i + 1 : (yol.kopru || yol.tur ? i : 1)];
     const u = Math.hypot(bx - ax, bz - az), nx = (bz - az) / u, nz = -(bx - ax) / u;
     if(i > bas_) boy += Math.hypot(x - l[i - 1][0], z - l[i - 1][1]); uv.push(0, boy / 6, 1, boy / 6);
     for(const s of [kay - en / 2, kay + en / 2]){ const px = x + nx * s, pz = z + nz * s; yer.push(px, yukseklik(px, pz) + yuk, pz); }
@@ -370,6 +391,10 @@ function dilim(yol, kay, en, renk, yuk, bas_, son_){
   scene.add(new THREE.Mesh(geo, yolM[renk] || (yolM[renk] = new THREE.MeshLambertMaterial({color: renk, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2}))));
 }
 for(const yol of yollar){
+  if(yol.tur){ // toprak, çamur, patika: tek şerit ve tekerlek izleri
+    const [en, renk, iz] = {toprak: [8, 0xa47f4e, 0x86653c], camur: [8, 0x4d3421, 0x2f1f12], patika: [6, 0xbfa06e, 0x9c7f52]}[yol.tur];
+    serit(yol, 0, en, renk, 0.13); for(const s of [-1.3, 1.3]) serit(yol, s, 0.7, iz, 0.17); continue;
+  }
   for(const s of [-2.75, 2.75]) serit(yol, s, YOL_EN, 0x565a62, 0.14);
   serit(yol, -0.2, 0.16, 0xf5c518, 0.19); serit(yol, 0.2, 0.16, 0xf5c518, 0.19);
   if(!yol.kopru) for(const s of [-6.2, 6.2]) serit(yol, s, 1.5, 0x97866c, 0.1); // toprak banket
@@ -759,9 +784,9 @@ function sur(dt){
   const sagH = yukseklik(p.x - iz, p.z + ix), solH = yukseklik(p.x + iz, p.z - ix);
   const yer = Math.max(yukseklik(p.x, p.z), (on + arka) / 2);
   const havada = p.y > yer + 0.4;
-  const yokus = (on - arka) / 2.8, yolda = yolUzak(p.x, p.z) < 6;
+  const yokus = (on - arka) / 2.8, v_ = yolBul(p.x, p.z), yolda = v_.u < 6 && !v_.tur, camurYol = v_.u < 4.5 && v_.tur === 'camur';
   let enHiz = (arac.hiz + durum.motor * 3) * (yolda ? 1 : arac.arazi);
-  if(camurda(p.x, p.z)) enHiz = arac.camur + durum.teker * 3;
+  if(camurYol || camurda(p.x, p.z)) enHiz = arac.camur + durum.teker * 3;
   enHiz *= ekHiz();
   if(benzin <= 0) enHiz = 4;
   if(!havada){
@@ -1068,7 +1093,8 @@ const hx = v => (v + YARI) * OLC;
     g.fillRect(hx(x) - A / 2, hx(z) - A / 2, A + 1, A + 1);
   }
   for(const [x, z, koyu] of agacNokta){ g.fillStyle = koyu ? '#1f4d27' : '#4f7a26'; g.beginPath(); g.arc(hx(x), hx(z), 2.6, 0, 7); g.fill(); }
-  for(const y of yollar){ yolum('#2f333a', y.kopru ? 13 : 10, y.nokta); yolum(y.kopru ? '#f59e0b' : '#f8fafc', y.kopru ? 8 : 5, y.nokta); }
+  for(const y of yollar){ if(y.tur){ yolum({toprak: '#b98c52', camur: '#4d3421', patika: '#e0c48f'}[y.tur], 9, y.nokta); continue; }
+    yolum('#2f333a', y.kopru ? 13 : 10, y.nokta); yolum(y.kopru ? '#f59e0b' : '#f8fafc', y.kopru ? 8 : 5, y.nokta); }
 }
 const harita = $('harita').getContext('2d');
 function haritaCiz(){
