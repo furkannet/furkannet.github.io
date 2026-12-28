@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-29-002830';
+const SURUM = '2026-12-29-004006';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -143,9 +143,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-29-002830"></script>
-<script src="../araba/insan.js?v=2026-12-29-002830"></script>
-<script src="modeller.js?v=2026-12-29-002830"></script>
+<script src="../araba/arac.js?v=2026-12-29-004006"></script>
+<script src="../araba/insan.js?v=2026-12-29-004006"></script>
+<script src="modeller.js?v=2026-12-29-004006"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -1867,9 +1867,14 @@ let olcuM = null, olcu = null, silecekFaz = 0;
 const kutuG = new THREE.BoxGeometry(1, 1, 1), kapiM = new THREE.MeshLambertMaterial({color: 0x6f7b86}), deligiM = new THREE.MeshBasicMaterial({color: 0x20242c}), camKM = new THREE.MeshLambertMaterial({color: 0x6f9bc0}), sinyalM = new THREE.MeshBasicMaterial({color: 0xffa01f});
 const kutuM = (ana, mal, w, h, d, x, y, z) => { const m = new THREE.Mesh(kutuG, mal); m.scale.set(w, h, d); m.position.set(x, y, z); ana.add(m); return m; };
 const menteşe = () => { const g = new THREE.Group(); ekParca.add(g); return g; };
-const kapilarP = [-1, 1].map(s => ({s, g: menteşe(), sac: null, delik: kutuM(ekParca, deligiM, 1, 1, 1, 0, 0, 0)}));
-kapilarP.forEach(k => { k.sac = kutuM(k.g, kapiM, 1, 1, 1, 0, 0, 0); k.cam = kutuM(k.g, camKM, 1, 1, 1, 0, 0, 0); });
-const bagajP = {g: menteşe(), delik: kutuM(ekParca, deligiM, 1, 1, 1, 0, 0, 0)}; bagajP.sac = kutuM(bagajP.g, kapiM, 1, 1, 1, 0, 0, 0);
+const koltukM = new THREE.MeshLambertMaterial({color: 0x6b4a33}), camSM = new THREE.MeshLambertMaterial({color: 0x9cc7e8, transparent: true, opacity: 0.45, depthWrite: false});
+const kapilarP = [-1, 1].map(s => {
+  const g = menteşe(), k = {s, g, delik: kutuM(ekParca, deligiM, 1, 1, 1, 0, 0, 0), koltuk: kutuM(ekParca, koltukM, 1, 1, 1, 0, 0, 0)};
+  k.sac = kutuM(g, kapiM, 1, 1, 1, 0, 0, 0); k.doseme = kutuM(g, deligiM, 1, 1, 1, 0, 0, 0); k.kol = kutuM(g, deligiM, 1, 1, 1, 0, 0, 0);
+  k.ust = kutuM(g, kapiM, 1, 1, 1, 0, 0, 0); k.on = kutuM(g, kapiM, 1, 1, 1, 0, 0, 0); k.art = kutuM(g, kapiM, 1, 1, 1, 0, 0, 0); k.cam = kutuM(g, camSM, 1, 1, 1, 0, 0, 0);
+  return k;
+});
+const bagajP = {g: menteşe(), delik: kutuM(ekParca, deligiM, 1, 1, 1, 0, 0, 0)}; bagajP.sac = kutuM(bagajP.g, kapiM, 1, 1, 1, 0, 0, 0); bagajP.kol = kutuM(bagajP.g, deligiM, 1, 1, 1, 0, 0, 0);
 const silecekler = [-0.4, 0.3].map(x => { const g = menteşe(); g.userData.x = x; kutuM(g, deligiM, 0.035, 0.5, 0.035, 0, 0.25, 0); return g; });
 const sinyaller = [-1, 1].map(s => [0, 1].map(() => kutuM(ekParca, sinyalM, 0.2, 0.14, 0.2, 0, 0, 0)));
 const olcuK = new THREE.Box3();
@@ -1882,23 +1887,59 @@ function olcuAl(m){ // aracın boyu (model başına bir kez)
   }
   return m.userData.olcu;
 }
+// gövdenin yüzeyi (teker ve ayna hariç): kapı ve bagaj gövdeye yapışık dursun
+const isin = new THREE.Raycaster(), isinB = new THREE.Vector3(), isinY = new THREE.Vector3();
+function yuzey(m, ornek){ // ornek: [başlangıç, yön] çiftleri; ortanca vuruş noktası
+  const yer_ = jip.position.clone(), aci = jip.rotation.clone(), l = [];
+  jip.position.set(0, 0, 0); jip.rotation.set(0, 0, 0); jip.updateMatrixWorld(true);
+  for(const [bas_, yon_] of ornek){
+    isin.set(isinB.set(...bas_), isinY.set(...yon_));
+    const v = isin.intersectObject(m, true).find(h => { for(let o = h.object; o && o !== m; o = o.parent) if(o.name === 'wheel') return false; return true; });
+    if(v) l.push(v.point.clone());
+  }
+  jip.position.copy(yer_); jip.rotation.copy(aci); jip.updateMatrixWorld(true);
+  return l;
+}
+const ortanca = (l, yedek) => { l.sort((a, b) => a - b); return l.length ? l[l.length >> 1] : yedek; };
+function govdeOlc(m, o){
+  const u = m.userData.arac;
+  const goz_ = u ? [0, u.goz.y + m.position.y, u.goz.z] : arac.goz || [0, o.h - 0.25, o.z0 + (o.z1 - o.z0) * 0.45];
+  const kemer = goz_[1] - 0.26, alt = Math.max(0.38, goz_[1] - 1.02), ust = goz_[1] + 0.2, kz = goz_[2] - 0.55, kb = 1.15;
+  const yan = [], arka = [];
+  for(const y of [alt + 0.2, (alt + kemer) / 2, kemer - 0.08]){
+    for(const z of [kz + 0.15, kz + kb / 2, kz + kb - 0.15]) yan.push([[6, y, z], [-1, 0, 0]]);
+    for(const x of [-0.6, 0.45, 0.65]) arka.push([[x, y, 14], [0, 0, -1]]);
+  }
+  return {goz: goz_, kemer, alt, ust, kz, kb,
+    x: sik(ortanca(yuzey(m, yan).map(q => q.x), o.w), o.w * 0.6, o.w + 0.1),
+    arka: sik(ortanca(yuzey(m, arka).map(q => q.z), o.z1), o.z1 - 0.9, o.z1)};
+}
+const koy3 = (m, w, h, d, x, y, z) => { m.scale.set(w, h, d); m.position.set(x, y, z); };
 function parcaYerlestir(){
-  const o = olcu, boy = o.z1 - o.z0, buyuk_ = o.h > 2.3, y0 = buyuk_ ? 0.9 : o.h * 0.24, y1 = buyuk_ ? 2.5 : o.h * 0.82, kb = buyuk_ ? 1.1 : Math.min(1.4, boy * 0.28);
-  const kz = buyuk_ ? o.z0 + 0.5 : o.z0 + boy * 0.41;
+  const o = olcu, m = arabaModeli(), g = m.userData.govde || (m.userData.govde = govdeOlc(m, o));
+  const {kemer, alt, ust, kz, kb, x} = g, boy = kemer - alt, cy = ust - kemer;
   const renk = RENKLER2[oku('renk', 0) % RENKLER2.length] || (arac.veri && arac.veri[3]) || BOYA[durum.boya] || 0x6f7b86;
   kapiM.color.set(renk);
   for(const k of kapilarP){
-    k.delik.scale.set(0.02, (y1 - y0) * 0.6, kb); k.delik.position.set(k.s * (o.w - 0.01), y0 + (y1 - y0) * 0.3, kz + kb / 2);
-    k.g.position.set(k.s * (o.w + 0.03), 0, kz);
-    k.sac.scale.set(0.09, (y1 - y0) * 0.6, kb); k.sac.position.set(0, y0 + (y1 - y0) * 0.3, kb / 2);
-    k.cam.scale.set(0.06, (y1 - y0) * 0.4, kb * 0.9); k.cam.position.set(0, y0 + (y1 - y0) * 0.8, kb / 2);
+    const s = k.s;
+    koy3(k.delik, 0.02, boy - 0.06, kb - 0.08, s * (x + 0.004), alt + boy / 2, kz + kb / 2);
+    koy3(k.koltuk, 0.02, boy * 0.55, kb * 0.4, s * (x + 0.012), alt + boy * 0.45, kz + kb * 0.68);
+    k.g.position.set(s * (x + 0.05), 0, kz);
+    koy3(k.sac, 0.07, boy, kb, 0, alt + boy / 2, kb / 2);
+    koy3(k.doseme, 0.02, boy * 0.7, kb * 0.82, -s * 0.04, alt + boy * 0.46, kb / 2);
+    koy3(k.kol, 0.03, 0.05, 0.18, s * 0.045, kemer - 0.12, kb * 0.82);
+    koy3(k.ust, 0.06, 0.06, kb * 0.72, 0, ust, kb * 0.62);
+    koy3(k.on, 0.06, Math.hypot(cy, kb * 0.26), 0.06, 0, kemer + cy / 2, kb * 0.13); k.on.rotation.x = Math.atan2(kb * 0.26, cy); // eğik ön direk
+    koy3(k.art, 0.06, cy, 0.07, 0, kemer + cy / 2, kb - 0.04);
+    koy3(k.cam, 0.015, cy - 0.04, kb * 0.74, 0, kemer + cy / 2, kb * 0.6);
   }
-  const by = buyuk_ ? o.h * 0.75 : o.h * 0.62, bh = by - y0;
-  bagajP.delik.scale.set(o.w * 1.5, bh, 0.02); bagajP.delik.position.set(0, y0 + bh / 2, o.z1 - 0.03);
-  bagajP.g.position.set(0, by, o.z1 + 0.03); bagajP.sac.scale.set(o.w * 1.65, bh, 0.09); bagajP.sac.position.set(0, -bh / 2, 0);
-  const goz_ = arac.goz || (jip.children[0].userData.arac ? [0, jip.children[0].userData.arac.goz.y, jip.children[0].userData.arac.goz.z] : [0, o.h - 0.25, o.z0 + boy * 0.45]);
-  for(const s of silecekler) s.position.set(s.userData.x, goz_[1] - 0.45, goz_[2] - 0.8);
-  sinyaller.forEach((l, i) => { const s = i ? 1 : -1; l[0].position.set(s * (o.w - 0.1), y0 + 0.25, o.z0 + 0.06); l[1].position.set(s * (o.w - 0.1), y0 + 0.35, o.z1 - 0.06); });
+  const bh = kemer - alt + 0.1;
+  koy3(bagajP.delik, x * 1.5, bh - 0.08, 0.02, 0, alt + bh / 2, g.arka + 0.006);
+  bagajP.g.position.set(0, alt + bh, g.arka + 0.05);
+  koy3(bagajP.sac, x * 1.65, bh, 0.07, 0, -bh / 2, 0);
+  koy3(bagajP.kol, 0.28, 0.05, 0.03, 0, -bh * 0.75, 0.05);
+  for(const s of silecekler) s.position.set(s.userData.x, g.goz[1] - 0.45, g.goz[2] - 0.8);
+  sinyaller.forEach((l, i) => { const s = i ? 1 : -1; l[0].position.set(s * (x - 0.12), alt + 0.2, o.z0 + 0.06); l[1].position.set(s * (x - 0.12), alt + 0.3, g.arka + 0.03); });
 }
 const arabaModeli = () => jip.children.find(c => c !== ekParca);
 function parcaEkGuncelle(dt, zaman){
@@ -1908,7 +1949,8 @@ function parcaEkGuncelle(dt, zaman){
   if(m !== olcuM){ olcuM = m; olcu = olcuAl(m); durumP.kapi = durumP.bagaj = false; acilis.kapi = acilis.bagaj = 0; parcaYerlestir(); }
   for(const k in acilis) acilis[k] += sik((durumP[k] ? 1 : 0) - acilis[k], -dt * 2.5, dt * 2.5);
   const ic = kameraTur === 3;
-  for(const k of kapilarP){ k.g.visible = k.delik.visible = acilis.kapi > 0.01; k.g.rotation.y = k.s * acilis.kapi * 1.1; }
+  const kapiVar = !arac.ad.includes('Formula') && !arac.ad.includes('Otobüs');
+  for(const k of kapilarP){ k.g.visible = k.delik.visible = k.koltuk.visible = kapiVar && acilis.kapi > 0.01; k.g.rotation.y = k.s * acilis.kapi * 1.05; }
   bagajP.g.visible = bagajP.delik.visible = acilis.bagaj > 0.01; bagajP.g.rotation.x = -acilis.bagaj * 1.7;
   if(durumP.silecek) silecekFaz += dt * 5;
   for(const s of silecekler){ s.visible = durumP.silecek || ic; s.rotation.z = 1.35 - (durumP.silecek ? (1 - Math.cos(silecekFaz)) * 0.95 : 0); }
