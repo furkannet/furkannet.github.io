@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-28-213053';
+const SURUM = '2026-12-28-213746';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -137,9 +137,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button><button id="mTeker"></button><button id="mSpoyler"></button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-28-213053"></script>
-<script src="../araba/insan.js?v=2026-12-28-213053"></script>
-<script src="modeller.js?v=2026-12-28-213053"></script>
+<script src="../araba/arac.js?v=2026-12-28-213746"></script>
+<script src="../araba/insan.js?v=2026-12-28-213746"></script>
+<script src="modeller.js?v=2026-12-28-213746"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -235,7 +235,7 @@ function yolBul(x, z){ // en yakın yol parçası: uzaklık ve yükseklik
   if(l) for(const s of l){
     const ax = x - s[0], az = z - s[1]; let t = (ax * s[3] + az * s[4]) * s[7]; t = t < 0 ? 0 : t > 1 ? 1 : t;
     const ux = ax - s[3] * t, uz2 = az - s[4] * t, u = ux * ux + uz2 * uz2;
-    if(u < enYakin){ enYakin = u; bulunan.y = s[2] + s[5] * t; bulunan.kopru = s[6]; bulunan.tur = s[8]; }
+    if(u < enYakin){ enYakin = u; bulunan.y = s[2] + s[5] * t; bulunan.kopru = s[6]; bulunan.tur = s[8]; bulunan.dx = s[3]; bulunan.dz = s[4]; }
   }
   bulunan.u = Math.sqrt(enYakin); return bulunan;
 }
@@ -298,12 +298,33 @@ for(const ada of ADALAR){
   const r = kiyiR(ada, en), c = Math.cos(en), s_ = Math.sin(en);
   ada.liman = {x: ada.x + c * (r - 14), z: ada.z + s_ * (r - 14), sx: ada.x + c * (r + 30), sz: ada.z + s_ * (r + 30), a: en};
 }
+// dereler: dağın yamacından denize kıvrılarak akar; hızlı arama için karelere dağıtılır
+const dereler = [], dereKare = new Map();
+for(const ada of ADALAR){
+  const d = ada.daglar[0], a2 = ada.f + 1.2, r2 = kiyiR(ada, a2) + 8, ex = ada.x + Math.cos(a2) * r2, ez = ada.z + Math.sin(a2) * r2;
+  const a = Math.atan2(ez - ada.z - d[1], ex - ada.x - d[0]), sx = ada.x + d[0] + Math.cos(a) * d[2] * 0.55, sz = ada.z + d[1] + Math.sin(a) * d[2] * 0.55;
+  const u = Math.hypot(ex - sx, ez - sz), n = Math.ceil(u / 5), l = [];
+  for(let i = 0; i <= n; i++){ const t = i / n, k = Math.sin(Math.PI * t) * (Math.sin(t * u / 38) * 16 + Math.sin(t * u / 17) * 5); l.push([sx + (ex - sx) * t - (ez - sz) / u * k, sz + (ez - sz) * t + (ex - sx) / u * k]); }
+  dereler.push({ada, nokta: l});
+  for(let i = 0; i < n; i++){
+    const A = l[i], B = l[i + 1], parca = [A[0], A[1], B[0] - A[0], B[1] - A[1], 1 / ((B[0] - A[0]) ** 2 + (B[1] - A[1]) ** 2 || 1)];
+    for(let x = Math.floor((Math.min(A[0], B[0]) - 10) / HUCRE); x <= Math.floor((Math.max(A[0], B[0]) + 10) / HUCRE); x++)
+      for(let z = Math.floor((Math.min(A[1], B[1]) - 10) / HUCRE); z <= Math.floor((Math.max(A[1], B[1]) + 10) / HUCRE); z++){ const h = (x + 200) * 1000 + z + 200; let q = dereKare.get(h); if(!q) dereKare.set(h, q = []); q.push(parca); }
+  }
+}
+function dereUzak(x, z){
+  const l = dereKare.get(anahtar(x, z)); let en = 9801;
+  if(l) for(const s of l){ const ax = x - s[0], az = z - s[1]; let t = (ax * s[2] + az * s[3]) * s[4]; t = t < 0 ? 0 : t > 1 ? 1 : t; const ux = ax - s[2] * t, uz2 = az - s[3] * t, u = ux * ux + uz2 * uz2; if(u < en) en = u; }
+  return Math.sqrt(en);
+}
 // duz: arazi yolun altında düzlenir
 function arazi(x, z){
   let y = ham(x, z);
   const v = yolBul(x, z);
   if(v.u > 4 && y > 0 && !havaIci(x, z, 6)) y += Math.sin(x * 0.31) * Math.sin(z * 0.27) * 0.35 * Math.min(1, (v.u - 4) / 8);
   if(v.u < 20 && !(v.kopru && y < 1)) y += (v.y - y) * yumusak(sik((20 - v.u) / 13, 0, 1));
+  const du = dereUzak(x, z); // dere yatağı; yolun altında oyulmaz
+  if(du < 8 && y > -1) y -= 1.6 * yumusak(1 - du / 8) * sik((v.u - 6) / 5, 0, 1);
   return y;
 }
 // arabanın bastığı yer: köprüde tabliye
@@ -343,6 +364,7 @@ function araziRengi(x, z, y, ada, g){ // hem 3D arazi hem harita
     const u = yolUzak(x, z);
     if(u < 11 && y > 1) c.lerp(RENK.toprak, sik((11 - u) / 5, 0, 1));
     if(camurda(x, z)) c.copy(RENK.camur);
+    if(y > 0 && dereUzak(x, z) < 7) c.lerp(RENK.kum, 0.6);
   return c;
 }
 function parcaKur(q){
@@ -399,6 +421,27 @@ for(const yol of yollar){
   serit(yol, -0.2, 0.16, 0xf5c518, 0.19); serit(yol, 0.2, 0.16, 0xf5c518, 0.19);
   if(!yol.kopru) for(const s of [-6.2, 6.2]) serit(yol, s, 1.5, 0x97866c, 0.1); // toprak banket
   serit(yol, -4.9, 0.2, 0xf1f5f9, 0.19); serit(yol, 4.9, 0.2, 0xf1f5f9, 0.19);
+}
+
+// dere suyu (parça parça) ve yol geçişlerine korkuluk
+const dereM = new THREE.MeshLambertMaterial({color: 0x3fa7d6, map: denizDoku, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false});
+for(const dere of dereler){
+  const l = dere.nokta, n = l.length, seviye = l.map(([x, z]) => { const v = yolBul(x, z), f = sik((v.u - 6) / 5, 0, 1); return Math.max(0.05, arazi(x, z) + 0.8 * f - 0.3 * (1 - f)); });
+  for(let bas_ = 0; bas_ < n - 1; bas_ += 40){
+    const yer = [], uv = [], sira = [], son_ = Math.min(n - 1, bas_ + 40);
+    for(let i = bas_; i <= son_; i++){
+      const [x, z] = l[i], [ax, az] = l[Math.max(0, i - 1)], [bx, bz] = l[Math.min(n - 1, i + 1)], u = Math.hypot(bx - ax, bz - az), nx = (bz - az) / u * 4.2, nz = -(bx - ax) / u * 4.2;
+      yer.push(x - nx, seviye[i], z - nz, x + nx, seviye[i], z + nz); uv.push(0, i / 4, 1, i / 4);
+      if(i > bas_){ const b = (i - bas_) * 2; sira.push(b - 2, b - 1, b, b - 1, b + 1, b); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(yer, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(sira); g.computeVertexNormals(); scene.add(new THREE.Mesh(g, dereM));
+  }
+  dere.gecis = [];
+  for(const [x, z] of l){
+    const v = yolBul(x, z); if(v.u > 3 || v.kopru || dere.gecis.some(q => Math.hypot(q[0] - x, q[1] - z) < 20)) continue;
+    const u = Math.hypot(v.dx, v.dz), yan = v.tur ? 4.6 : 6, aci = Math.atan2(v.dx, v.dz);
+    for(const s of [-yan, yan]){ const px = x + v.dz / u * s, pz = z - v.dx / u * s; dere.gecis.push([px, pz]); }
+  }
 }
 
 // ===== engeller ve çoğaltma =====
@@ -471,7 +514,7 @@ for(const ada of ADALAR){
     adet *= 4; // büyük adada daha çok bitki
     for(let n = 0; l.length < adet && n < adet * 8; n++){
       const x = ada.x + rast(-ada.R * 1.3, ada.R * 1.3), z = ada.z + rast(-ada.R * 1.3, ada.R * 1.3), o = rast(kucuk, buyuk);
-      if(!adaBul(x, z, -16) || havaIci(x, z, 12) || Math.hypot(x - ada.liman.x, z - ada.liman.z) < 26 || yolUzak(x, z) < 13 || camurda(x, z)) continue;
+      if(!adaBul(x, z, -16) || havaIci(x, z, 12) || Math.hypot(x - ada.liman.x, z - ada.liman.z) < 26 || yolUzak(x, z) < 13 || dereUzak(x, z) < 8 || camurda(x, z)) continue;
       const y = arazi(x, z); if(y > 72) continue;
       l.push([x, y - 0.15, z, rast(0, 6), o]);
       if(yari) engelEkle(x, z, yari * o);
@@ -511,6 +554,10 @@ for(const ada of ADALAR){
     for(let i = 0; i <= n; i++){ const a = i / n * Math.PI * 2, r = kiyiR(ada, a); for(const [k, v] of [[-6.2, 0], [0.8, 1]]){ yer.push(ada.x + Math.cos(a) * (r + k), 0.07, ada.z + Math.sin(a) * (r + k)); uv.push(i / 3, v); } if(i){ const b = i * 2; sira.push(b - 2, b, b - 1, b - 1, b, b + 1); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(yer, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(sira); g.computeVertexNormals(); grup.add(new THREE.Mesh(g, kopukM));
   }
+  const korkuluk = []; // dere köprüsü korkulukları
+  for(const [x, z] of dereler[ADALAR.indexOf(ada)].gecis){ const v = yolBul(x, z), aci = Math.atan2(v.dx, v.dz); korkuluk.push([x, yukseklik(x, z), z, aci, 1]); }
+  cogalt(new THREE.BoxGeometry(0.35, 0.3, 12).translate(0, 1.05, 0), 0xc2410c, korkuluk, grup);
+  for(const z of [-5.5, 0, 5.5]) cogalt(new THREE.BoxGeometry(0.3, 1.1, 0.3).translate(0, 0.55, z), 0x8b5a2b, korkuluk, grup);
   cogalt(G.ayak, 0x6b7280, tabelaDirek, grup); cogalt(G.tabela, tabelaM, tabela, grup);
 }
 
@@ -784,7 +831,7 @@ function sur(dt){
   const sagH = yukseklik(p.x - iz, p.z + ix), solH = yukseklik(p.x + iz, p.z - ix);
   const yer = Math.max(yukseklik(p.x, p.z), (on + arka) / 2);
   const havada = p.y > yer + 0.4;
-  const yokus = (on - arka) / 2.8, v_ = yolBul(p.x, p.z), yolda = v_.u < 6 && !v_.tur, camurYol = v_.u < 4.5 && v_.tur === 'camur';
+  const yokus = (on - arka) / 2.8, v_ = yolBul(p.x, p.z), yolda = v_.u < 6 && !v_.tur, camurYol = (v_.u < 4.5 && v_.tur === 'camur') || (v_.u > 8 && dereUzak(p.x, p.z) < 4);
   let enHiz = (arac.hiz + durum.motor * 3) * (yolda ? 1 : arac.arazi);
   if(camurYol || camurda(p.x, p.z)) enHiz = arac.camur + durum.teker * 3;
   enHiz *= ekHiz();
@@ -1093,6 +1140,7 @@ const hx = v => (v + YARI) * OLC;
     g.fillRect(hx(x) - A / 2, hx(z) - A / 2, A + 1, A + 1);
   }
   for(const [x, z, koyu] of agacNokta){ g.fillStyle = koyu ? '#1f4d27' : '#4f7a26'; g.beginPath(); g.arc(hx(x), hx(z), 2.6, 0, 7); g.fill(); }
+  for(const d of dereler) cizgi('#3fa7d6', 9, d.nokta);
   for(const y of yollar){ if(y.tur){ yolum({toprak: '#b98c52', camur: '#4d3421', patika: '#e0c48f'}[y.tur], 9, y.nokta); continue; }
     yolum('#2f333a', y.kopru ? 13 : 10, y.nokta); yolum(y.kopru ? '#f59e0b' : '#f8fafc', y.kopru ? 8 : 5, y.nokta); }
 }
