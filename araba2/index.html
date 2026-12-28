@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-29-002116';
+const SURUM = '2026-12-29-002830';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -143,9 +143,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-29-002116"></script>
-<script src="../araba/insan.js?v=2026-12-29-002116"></script>
-<script src="modeller.js?v=2026-12-29-002116"></script>
+<script src="../araba/arac.js?v=2026-12-29-002830"></script>
+<script src="../araba/insan.js?v=2026-12-29-002830"></script>
+<script src="modeller.js?v=2026-12-29-002830"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -249,12 +249,16 @@ function yolEkle(nokta, kopru, tur){ // tur: yok=asfalt, 'toprak', 'camur', 'pat
 }
 const bulunan = {u: 0, y: 0, kopru: false};
 function yolBul(x, z){ // en yakın yol parçası: uzaklık ve yükseklik
-  const l = yolKare.get(anahtar(x, z)); let enYakin = 9801;
+  const l = yolKare.get(anahtar(x, z)); let enYakin = 9801, topW = 0, topY = 0;
   if(l) for(const s of l){
     const ax = x - s[0], az = z - s[1]; let t = (ax * s[3] + az * s[4]) * s[7]; t = t < 0 ? 0 : t > 1 ? 1 : t;
     const ux = ax - s[3] * t, uz2 = az - s[4] * t, u = ux * ux + uz2 * uz2;
-    if(u < enYakin){ enYakin = u; bulunan.y = s[2] + s[5] * t; bulunan.kopru = s[6]; bulunan.tur = s[8]; bulunan.dx = s[3]; bulunan.dz = s[4]; }
+    const h = s[2] + s[5] * t;
+    // yakındaki bütün yolların yüksekliği karıştırılır: kesişen yollarda basamak olmaz
+    if(u < 400){ const k = 1 - u / 400, w = k * k / ((u + 2) * (u + 2)) * (s[8] ? 1 : 3); topW += w; topY += w * h; }
+    if(u < enYakin){ enYakin = u; bulunan.y = h; bulunan.kopru = s[6]; bulunan.tur = s[8]; bulunan.dx = s[3]; bulunan.dz = s[4]; }
   }
+  if(topW > 1e-9) bulunan.y = topY / topW;
   bulunan.u = Math.sqrt(enYakin); return bulunan;
 }
 const yolUzak = (x, z) => yolBul(x, z).u;
@@ -269,11 +273,17 @@ for(const ada of ADALAR){
   ada.yol = l; yolEkle(l, false);
 }
 // toprak yol, çamurlu yol ve dağa dolanarak çıkan patika (iki ucu açık yollar)
+const toprakYollar = [];
 for(const ada of ADALAR){
   const halka = a => ada.yol[Math.round((a / (Math.PI * 2) % 1 + 1) % 1 * 900)];
-  const duzle = l => { // yükseklik: araziye uyar, yumuşatılır; uçlar değişmez
-    l.forEach((q, i) => { if(q[2] === undefined) q[2] = Math.max(2.4, ham(q[0], q[1])); });
-    for(let t = 0; t < 120; t++){ const e = l.map(q => q[2]); for(let i = 2; i < l.length - 2; i++) l[i][2] = (e[i - 2] + e[i - 1] + e[i] + e[i + 1] + e[i + 2]) / 5; }
+  // toprak yolların yüksekliği yalnız konuma bağlıdır (yumuşatılmış arazi): kesiştikleri yerde hep aynı, basamak olmaz
+  const duzle = l => {
+    l.forEach(q => {
+      let y = ham(q[0], q[1]); for(let k = 0; k < 8; k++) y += ham(q[0] + Math.cos(k * 0.785) * 16, q[1] + Math.sin(k * 0.785) * 16);
+      y = Math.max(2.4, y / 9);
+      const v = yolBul(q[0], q[1]); if(v.u < 22) y = v.y + (y - v.y) * yumusak(sik((v.u - 5) / 17, 0, 1)); // asfaltın yanında asfalta iner
+      q[2] = y;
+    });
     return l;
   };
   const arasi = (A, B, egri) => { // iki nokta arasında kıvrımlı yol
@@ -281,21 +291,22 @@ for(const ada of ADALAR){
     for(let i = 1; i < n; i++){ const t = i / n, y = Math.sin(Math.PI * t) * egri + Math.sin(Math.PI * 3 * t) * 18; l.push([A[0] + dx * t - dz / u * y, A[1] + dz * t + dx / u * y]); }
     l.push(B.slice()); return duzle(l);
   };
-  yolEkle(arasi(halka(ada.f), halka(ada.f + 2.3), ada.R * 0.12), false, 'toprak');
-  yolEkle(arasi(halka(ada.f + 3.2), halka(ada.f + 5.2), -ada.R * 0.1), false, 'camur');
+  toprakYollar.push([arasi(halka(ada.f), halka(ada.f + 2.3), ada.R * 0.12), 'toprak']);
+  toprakYollar.push([arasi(halka(ada.f + 3.2), halka(ada.f + 5.2), -ada.R * 0.1), 'camur']);
   const d = ada.daglar[0], mx = ada.x + d[0], mz = ada.z + d[1], a0 = ada.f + 1, sarmal = [];
   for(let t = 0; t < 1; ){ const r = d[2] * 0.75 * (1 - t) + 6, a = a0 + t * Math.PI * 4; sarmal.push([mx + Math.cos(a) * r, mz + Math.sin(a) * r]); t += 5 / Math.hypot(Math.PI * 4 * r, d[2] * 0.75); }
-  duzle(sarmal); for(let i = sarmal.length - 2; i < sarmal.length; i++) sarmal[i][2] = sarmal[sarmal.length - 3][2]; // tepe düz biter
+  duzle(sarmal);
   const bas_ = sarmal[0], yakin = ada.yol.reduce((en, q) => Math.hypot(q[0] - bas_[0], q[1] - bas_[1]) < Math.hypot(en[0] - bas_[0], en[1] - bas_[1]) ? q : en);
-  yolEkle(arasi(yakin, bas_, 0).concat(sarmal.slice(1)), false, 'patika');
+  toprakYollar.push([arasi(yakin, bas_, 0).concat(sarmal.slice(1)), 'patika']);
   for(const [tx, tz, r] of ada.tepeler){ // tepeye dolanarak çıkan toprak yol
     const cx = ada.x + tx, cz = ada.z + tz, q = ada.yol.reduce((en, q) => Math.hypot(q[0] - cx, q[1] - cz) < Math.hypot(en[0] - cx, en[1] - cz) ? q : en);
     const ac = Math.atan2(q[1] - cz, q[0] - cx), don = [];
     for(let t = 0; t < 1; ){ const u = r * 0.8 * (1 - t) + 4, b = ac + t * Math.PI * 2.5; don.push([cx + Math.cos(b) * u, cz + Math.sin(b) * u]); t += 5 / Math.hypot(Math.PI * 2.5 * u, r * 0.8); }
-    don.push([cx, cz]); duzle(don); don[don.length - 2][2] = don[don.length - 1][2] = don[don.length - 3][2];
-    yolEkle(arasi(q, don[0], 0).concat(don.slice(1)), false, 'toprak');
+    don.push([cx, cz]); duzle(don);
+    toprakYollar.push([arasi(q, don[0], 0).concat(don.slice(1)), 'toprak']);
   }
 }
+for(const [l, tur] of toprakYollar) yolEkle(l, false, tur);
 const kopruler = KOPRULER.map(([i, j]) => {
   const A = ADALAR[i], B = ADALAR[j];
   const yakin = (ada, h) => ada.yol.reduce((en, q) => Math.hypot(q[0] - h.x, q[1] - h.z) < Math.hypot(en[0] - h.x, en[1] - h.z) ? q : en);
@@ -440,7 +451,8 @@ function dilim(yol, kay, en, renk, yuk, bas_, son_){
 for(const yol of yollar){
   if(yol.tur){ // toprak, çamur, patika: tek şerit ve tekerlek izleri
     const [en, renk, iz] = {toprak: [8, 0xa47f4e, 0x86653c], camur: [8, 0x4d3421, 0x2f1f12], patika: [6, 0xbfa06e, 0x9c7f52]}[yol.tur];
-    serit(yol, 0, en, renk, 0.13); for(const s of [-1.3, 1.3]) serit(yol, s, 0.7, iz, 0.17); continue;
+    const k = (yollar.indexOf(yol) % 4) * 0.012; // üst üste binen yollar titreşmesin
+    serit(yol, 0, en, renk, 0.09 + k); for(const s of [-1.3, 1.3]) serit(yol, s, 0.7, iz, 0.15 + k); continue;
   }
   for(const s of [-2.75, 2.75]) serit(yol, s, YOL_EN, 0x565a62, 0.14);
   serit(yol, -0.2, 0.16, 0xf5c518, 0.19); serit(yol, 0.2, 0.16, 0xf5c518, 0.19);
