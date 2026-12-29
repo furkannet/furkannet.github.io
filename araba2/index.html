@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-29-220319';
+const SURUM = '2026-12-29-220810';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -145,9 +145,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-29-220319"></script>
-<script src="../araba/insan.js?v=2026-12-29-220319"></script>
-<script src="modeller.js?v=2026-12-29-220319"></script>
+<script src="../araba/arac.js?v=2026-12-29-220810"></script>
+<script src="../araba/insan.js?v=2026-12-29-220810"></script>
+<script src="modeller.js?v=2026-12-29-220810"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -1764,7 +1764,7 @@ const kokpit = (() => {
   kutu(kapali, 0x2d3138, 0.22, 0.07, 0.01, 0.36, -0.308, -0.592); kutu(kapali, 0xcbd5e1, 0.05, 0.008, 0.006, 0.36, -0.29, -0.583);
   kutu(kapali, 0x1b1d22, 1.5, 0.08, 0.02, 0, 0.352, -0.62); kutu(kapali, 0x0c0d10, 0.012, 0.05, 0.01, 0.16, 0.29, -0.605); kutu(kapali, 0x0c0d10, 0.17, 0.055, 0.02, 0.16, 0.255, -0.6); kutu(kapali, 0x6f8aa3, 0.155, 0.042, 0.005, 0.16, 0.255, -0.588);
   // gösterge yuvası ve ibreler
-  const goster = new THREE.Group(), ibreler = []; kapali.add(goster); goster.position.x = -0.3; // soldan sürüş
+  const goster = new THREE.Group(), ibreler = []; kapali.add(goster); goster.position.x = -0.3 * 0.567 / 0.53; // derinlik farkı: ekranda direksiyonun tam ortasına gelsin
   kutu(goster, 0x14161a, 0.3, 0.1, 0.03, 0, -0.175, -0.585);
   for(const s of [-1, 1]){
     ekle(goster, new THREE.CircleGeometry(0.043, 16), 0xe5e7eb, s * 0.072, -0.172, -0.568, true); ekle(goster, new THREE.CircleGeometry(0.037, 16), 0x0b0f17, s * 0.072, -0.172, -0.567, true);
@@ -2000,7 +2000,7 @@ function parcaEkGuncelle(dt, zaman){
   if(!m) return;
   if(m !== olcuM){ olcuM = m; olcu = olcuAl(m); durumP.kapi = durumP.bagaj = false; acilis.kapi = acilis.bagaj = 0; parcaYerlestir(); }
   m.scale.set(1, 1 - ek.hasar * 0.0008, 1 - ek.hasar * 0.0015); // hasarlı araç ezik; tamir edince düzelir
-  tampon.visible = farK.visible = ek.hasar >= 25; kaput.visible = ek.hasar >= 40 && kameraTur !== 3; // içten bakarken yolu kapatmasın
+  tampon.visible = farK.visible = ek.hasar >= 5; kaput.visible = ek.hasar >= 20 && kameraTur !== 3; // içten bakarken yolu kapatmasın
   for(const k in acilis) acilis[k] += sik((durumP[k] ? 1 : 0) - acilis[k], -dt * 2.5, dt * 2.5);
   const ic = kameraTur === 3;
   const kapiVar = !arac.ad.includes('Formula') && !arac.ad.includes('Otobüs');
