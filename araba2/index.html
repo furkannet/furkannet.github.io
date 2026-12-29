@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-29-225525';
+const SURUM = '2026-12-29-230227';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -145,9 +145,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-29-225525"></script>
-<script src="../araba/insan.js?v=2026-12-29-225525"></script>
-<script src="modeller.js?v=2026-12-29-225525"></script>
+<script src="../araba/arac.js?v=2026-12-29-230227"></script>
+<script src="../araba/insan.js?v=2026-12-29-230227"></script>
+<script src="modeller.js?v=2026-12-29-230227"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -579,12 +579,36 @@ function yerSec(ada){
   // şelale: derenin başında
   const l = dereler[ADALAR.indexOf(ada)].nokta, [sx, sz] = l[0], [bx, bz] = l[1];
   ekle('selale', sx, sz, 9, Math.atan2(bx - sx, bz - sz));
+  // otobüs durakları: halka yolun kenarında, adaya yayılmış
+  ada.duraklar = [];
+  const n_ = ada.yol.length - 1, bn = benzinNok(ada), koyu = ada.yerler.find(q => q.tur === 'koy');
+  for(let no = 0; no < 5; no++) sec: for(let k = 0; k < 12; k++) for(const s of [1, -1]){
+    const i = (17 + no * 182 + k * 14) % n_, [ax, az, ay] = ada.yol[i], [cx, cz] = ada.yol[i + 1], u = Math.hypot(cx - ax, cz - az), x = ax + (cz - az) / u * 10 * s, z = az - (cx - ax) / u * 10 * s;
+    if(yolUzak(x, z) < 8.5 || dereUzak(x, z) < 9 || Math.abs(yukseklik(x, z) - ay) > 1.3 || Math.hypot(x - ada.liman.x, z - ada.liman.z) < 24) continue;
+    if(bn.some(q => Math.hypot(q[0] - x, q[1] - z) < 26) || ada.yerler.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 7) || ada.duraklar.some(q => Math.hypot(q.x - x, q.z - z) < 150)) continue;
+    ada.duraklar.push({x, y: yukseklik(x, z), z, yx: ax, yz: az, bak: Math.atan2(ax - x, az - z), ada, ad: '', bekleyen: 2 + (no + k) % 3, yenile: 0});
+    break sec;
+  }
+  const adlar = ['Meydan', 'Okul', 'Hastane', 'Çarşı', 'Park'];
+  const enKoy = koyu && ada.duraklar.reduce((en, q) => Math.hypot(q.x - koyu.x, q.z - koyu.z) < Math.hypot(en.x - koyu.x, en.z - koyu.z) ? q : en);
+  ada.duraklar.forEach((q, i) => { q.ad = q === enKoy ? 'Köy' : adlar[i]; ada.yerler.push({tur: 'durak', x: q.x, y: q.y, z: q.z, r: 3, bak: q.bak}); });
 }
+const durakModel = (() => { // tek parça: zemin, direkler, cam arkalık, çatı, bank, tabela
+  const K = MODEL.yapici();
+  K.kutu(0x9aa3ad, 4.6, 0.5, 2.4, 0, -0.12, 0, 0, 0, 0, 0);
+  for(const x of [-2, 2]) for(const z of [-0.9, 0.8]) K.kutu(0x374151, 0.1, 2.5, 0.1, x, 1.35, z, 0, 0, 0, 0);
+  K.kutu(0x8fb9d6, 3.9, 1.7, 0.05, 0, 1.4, -0.9, 0, 0, 0, 0); K.kutu(0x8fb9d6, 0.05, 1.7, 1.5, -2, 1.4, -0.05, 0, 0, 0, 0);
+  K.kutu(0x1d4ed8, 4.6, 0.16, 2.3, 0, 2.66, 0, 0, 0, 0, 0); K.kutu(0xb45309, 2.8, 0.1, 0.5, -0.2, 0.66, -0.55, 0, 0, 0, 0);
+  for(const x of [-1.4, 1]) K.kutu(0x374151, 0.1, 0.5, 0.4, x, 0.38, -0.55, 0, 0, 0, 0);
+  K.kutu(0x374151, 0.1, 3.2, 0.1, 2.9, 1.6, 0.9, 0, 0, 0, 0); K.kutu(0xfacc15, 0.9, 0.7, 0.06, 2.9, 3, 0.9, 0, 0, 0, 0); K.kutu(0x1d4ed8, 0.6, 0.34, 0.09, 2.9, 3.03, 0.9, 0, 0, 0, 0); // otobüs işareti
+  return K.bitir();
+})();
 function yerKur(ada, grup){
   for(const q of ada.yerler){
     const {x, y, z, bak} = q, fx = Math.sin(bak), fz = Math.cos(bak);
     const nok = (ileri, yan) => [x + fx * ileri + fz * yan, z + fz * ileri - fx * yan];
-    if(q.tur === 'koy'){
+    if(q.tur === 'durak'){ const m = durakModel.clone(); m.position.set(x, y, z); m.rotation.y = bak; grup.add(m); engelEkle(x - fx * 0.5, z - fz * 0.5, 1.5); }
+    else if(q.tur === 'koy'){
       parca(grup, YG.kuyu, 0x9ca3af, x, y, z); engelEkle(x, z, 1.3);
       const duvar = [0xf3e9d2, 0xe8b4a0, 0xcfe3c0, 0xf2d27a, 0xc7d9ee, 0xe9dcc9], cati = [0xb23b2e, 0x8a4b2a, 0x3f5b8c];
       for(let i = 0; i < 6; i++){
@@ -1221,8 +1245,8 @@ function gorevIlerle(){
   g.odul = Math.round(g.odul * (1 + (seviyeNo() - 1) * 0.2)); ek.sayi++; yaz('gorevSayi', ek.sayi);
   durum.para += g.odul; paraYaz(); duyur('🎉 Görev tamam! +' + g.odul + '₺'); gorevBitir();
 }
-const gorevSatiri = () => yarisim ? '\n🏁 Kapı ' + yarisim.nokta + '/10' : !gorevim ? '' : gorevim.tur === 'cekici' ? '\n🪝 ' + (bozuk && bozuk.bagli ? 'Benzinliğe çek' : 'Bozuk arabayı bul') : '\n' + (gorevim.tur === 'temizlik' ? '🧹 Çöp ' + gorevim.cop.filter(c => !c.var).length + '/8'
-  : ({tasima: '🚛 ', petrol: '🛢️ ', kereste: '🪵 '}[gorevim.tur] || '📦 ') + (gorevim.asama ? 'Götür ' : 'Al ') + Math.round(Math.hypot(gorevim.hedef.x - p.x, gorevim.hedef.z - p.z) / 10) * 10 + ' m');
+const gorevSatiri = () => otobusSatiri() + (yarisim ? '\n🏁 Kapı ' + yarisim.nokta + '/10' : !gorevim ? '' : gorevim.tur === 'cekici' ? '\n🪝 ' + (bozuk && bozuk.bagli ? 'Benzinliğe çek' : 'Bozuk arabayı bul') : '\n' + (gorevim.tur === 'temizlik' ? '🧹 Çöp ' + gorevim.cop.filter(c => !c.var).length + '/8'
+  : ({tasima: '🚛 ', petrol: '🛢️ ', kereste: '🪵 '}[gorevim.tur] || '📦 ') + (gorevim.asama ? 'Götür ' : 'Al ') + Math.round(Math.hypot(gorevim.hedef.x - p.x, gorevim.hedef.z - p.z) / 10) * 10 + ' m'));
 $('gorevAc').onclick = () => { $('gorevKutu').hidden = !$('gorevKutu').hidden; };
 for(const [id, tur] of [['gTeslim', 'teslimat'], ['gTasima', 'tasima'], ['gTemiz', 'temizlik'], ['gCekici', 'cekici'], ['gPetrol', 'petrol'], ['gKereste', 'kereste'], ['gYaris', 'yaris'], ['gIptal', 'iptal']]) $(id).onclick = () => gorevAl(tur);
 // altın, bayrak, benzin, ada kilidi
@@ -1306,6 +1330,7 @@ function haritaCiz(){
   const nokta = (x, z, r, renk) => { harita.fillStyle = renk; harita.beginPath(); harita.arc(hx(x), hx(z), r * OLC, 0, 7); harita.fill(); };
   buAda.bayrak.forEach((b, j) => { if(buAda.alinan >> j & 1) return; const dx = b.x - p.x, dz = b.z - p.z, u = Math.hypot(dx, dz), k = Math.min(1, (G_ - 12) / u); nokta(p.x + dx * k, p.z + dz * k, 8, '#f97316'); });
   for(const b of buAda.benzinler) nokta(b.x, b.z, 8, '#dc2626');
+  for(const b of buAda.duraklar) nokta(b.x, b.z, 7, inecekVar(b) ? '#facc15' : '#a855f7');
   nokta(buAda.liman.x, buAda.liman.z, 8, '#1d4ed8'); nokta(PARK.x, PARK.z, 9, '#e5e7eb');
   if(gorevim){ const h = gorevim.hedef, u = Math.hypot(h.x - p.x, h.z - p.z), k = Math.min(1, (G_ - 12) / u); nokta(p.x + (h.x - p.x) * k, p.z + (h.z - p.z) * k, 9, '#22c55e'); }
   harita.restore();
@@ -1322,7 +1347,7 @@ function buyukCiz(){
   bg.textAlign = 'center'; bg.textBaseline = 'middle';
   ADALAR.forEach((a, i) => {
     a.bayrak.forEach((q, j) => { if(!(a.alinan >> j & 1)) isaret(q.x, q.z, '🚩', 16); });
-    for(const q of a.yerler) isaret(q.x, q.z, {koy: '🏘️', kamp: '⛺', fener: '🗼', magara: '🕳️', selale: '💦'}[q.tur], 16); for(const b of a.benzinler) isaret(b.x, b.z, '⛽', 16); isaret(a.liman.x, a.liman.z, '⚓', 18);
+    for(const q of a.yerler) isaret(q.x, q.z, {koy: '🏘️', kamp: '⛺', fener: '🗼', magara: '🕳️', selale: '💦', durak: '🚏'}[q.tur], 16); for(const b of a.benzinler) isaret(b.x, b.z, '⛽', 16); isaret(a.liman.x, a.liman.z, '⚓', 18);
     isaret(a.x, a.z - a.R * 0.25, a.ad + (acik(i) ? '' : ' 🔒 ' + a.fiyat + '₺'), 15);
   });
   isaret(PARK.x + 90, PARK.z - 30, '✈️ Havaalanı', 16);
@@ -2037,6 +2062,59 @@ function yukGuncelle(){
   if(g.tur === 'petrol') for(const x of [-0.6, 0.6]) for(const dz of [-1.3, 0, 1.3]) koy_(M(dz ? 0xb91c1c : 0x1d4ed8), x, y + 0.6, z + dz * k);
   else for(const [x, yy] of [[-0.6, 0.28], [0, 0.28], [0.6, 0.28], [-0.3, 0.78], [0.3, 0.78], [0, 1.28]]) koy_(M(0x9a6b3f), x, y + yy, z);
 }
+// ===== otobüs: duraktan yolcu al, inmek isteyeni durağında indir =====
+const OTO_YER = 20, yolcular = []; // yolcu: {hedef: durak, sure: düğmeye basmasına kalan, istedi}
+const otobuste = () => tip === 'kara' && arac.ad.includes('Otobüs');
+const inecekVar = b => yolcular.some(y => y.istedi && y.hedef === b);
+const durakAdi = b => (b.ada === buAda ? '' : b.ada.ad + ' ') + b.ad + ' durağı';
+const beklerler = [['#e11d48', '#1f2937'], ['#16a34a', '#475569'], ['#f59e0b', '#1e3a8a'], ['#a855f7', '#111827'], ['#0ea5e9', '#4b5563']].map(([a, b], i) => {
+  const m = donerInsani(a, b, i % 2 ? '#e0ac69' : '#f1c27d', i % 3 ? '#2b1b10' : '#6b4423', {tip: 'tisort'}); m.visible = false; scene.add(m); return m;
+}); // son kişi: inen yolcu
+const durakIsik = new THREE.Mesh(hedefIsik.geometry, new THREE.MeshBasicMaterial({color: 0xfacc15, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false})); durakIsik.visible = false; scene.add(durakIsik);
+let durakYakin = null, durakSure = 0, inenSure = 0, inecekYer = null;
+function yolcuBinsin(b){
+  const acikAda = ADALAR.filter((a, i) => acik(i)), ada = Math.random() < 0.15 ? acikAda[Math.random() * acikAda.length | 0] : b.ada, l = ada.duraklar.filter(q => q !== b);
+  if(!l.length) return;
+  const hedef = l[Math.random() * l.length | 0], ucret = Math.round(30 + Math.hypot(hedef.x - b.x, hedef.z - b.z) * 0.12);
+  yolcular.push({hedef, sure: 6 + Math.random() * 20, istedi: false}); b.bekleyen--; 
+  if(!b.bekleyen) b.yenile = 40 + Math.random() * 30;
+  durum.para += ucret; paraYaz(); duyur('🧍 Yolcu bindi +' + ucret + '₺'); cal_(880, 0.08, 'sine', 0.05);
+}
+function otobusGuncelle(dt){
+  for(const a of ADALAR) for(const b of a.duraklar) if(b.yenile > 0 && (b.yenile -= dt) <= 0) b.bekleyen = 1 + (Math.random() * 4 | 0);
+  let en = null, u = 200 * 200;
+  for(const b of buAda.duraklar){ const v = (b.yx - p.x) ** 2 + (b.yz - p.z) ** 2; if(v < u){ u = v; en = b; } }
+  durakYakin = en;
+  for(let i = 0; i < 4; i++){ // durakta bekleyenler
+    const m = beklerler[i]; m.visible = !!en && i < en.bekleyen; if(!m.visible) continue;
+    const yan = i * 0.95 - 1.5, fx = Math.sin(en.bak), fz = Math.cos(en.bak);
+    m.position.set(en.x + fx * 0.85 + fz * yan, en.y + 0.14, en.z + fz * 0.85 - fx * yan); m.rotation.y = en.bak;
+  }
+  const inen = beklerler[4]; inen.visible = inenSure > 0 && !!en;
+  if(inen.visible){ // inen yolcu durağa yürür
+    inenSure -= dt; const k = sik(1 - inenSure / 1.6, 0, 1), x = en.yx + (en.x - en.yx) * (0.35 + 0.5 * k), z = en.yz + (en.z - en.yz) * (0.35 + 0.5 * k);
+    inen.position.set(x, yukseklik(x, z), z); inen.rotation.y = en.bak + Math.PI;
+    const s = Math.sin(inenSure * 12) * 0.6; inen.getObjectByName('legL').rotation.x = s; inen.getObjectByName('legR').rotation.x = -s;
+  }
+  inecekYer = null;
+  if(!otobuste()){ durakIsik.visible = false; return; }
+  let eu = Infinity;
+  for(const y of yolcular){
+    if(!y.istedi && (y.sure -= dt) <= 0){ y.istedi = true; duyur('🔔 İnecek var: ' + durakAdi(y.hedef)); cal_(1320, 0.12, 'sine', 0.09); }
+    if(y.istedi){ const v = (y.hedef.x - p.x) ** 2 + (y.hedef.z - p.z) ** 2; if(v < eu){ eu = v; inecekYer = y.hedef; } }
+  }
+  durakIsik.visible = !!inecekYer; if(inecekYer) durakIsik.position.set(inecekYer.x, inecekYer.y + 40, inecekYer.z);
+  // durakta durunca: önce inenler, sonra binenler (tek tek)
+  if(!en || u > 17 * 17 || Math.abs(hiz) > 1.2){ durakSure = 0.5; return; }
+  if((durakSure -= dt) > 0) return;
+  durakSure = 0.7;
+  const n = yolcular.findIndex(y => y.hedef === en);
+  if(n >= 0){ yolcular.splice(n, 1); inenSure = 1.6; duyur('👋 Yolcu indi: ' + en.ad + ' durağı'); return; }
+  if(en.bekleyen > 0 && yolcular.length < OTO_YER) yolcuBinsin(en);
+}
+const otobusSatiri = () => !otobuste() ? '' : '\n🚌 Yolcu ' + yolcular.length + '/' + OTO_YER + (inecekYer
+  ? '\n🔔 İnecek var: ' + durakAdi(inecekYer) + '\n' + okYonu(inecekYer) + ' ' + Math.round(Math.hypot(inecekYer.x - p.x, inecekYer.z - p.z) / 10) * 10 + ' m'
+  : durakYakin && durakYakin.bekleyen && Math.hypot(durakYakin.yx - p.x, durakYakin.yz - p.z) < 60 ? '\n🚏 ' + durakYakin.ad + ' durağı: ' + durakYakin.bekleyen + ' kişi' : '');
 // ===== kaza parçaları =====
 const kirik = [], kirikG = new THREE.BoxGeometry(1, 1, 1);
 for(let i = 0; i < 40; i++){ const m = new THREE.Mesh(kirikG, M(0x111111)); m.visible = false; scene.add(m); kirik.push({m, vx: 0, vy: 0, vz: 0, sure: 0, yari: 0}); }
@@ -2131,7 +2209,7 @@ function dongu(simdi){
   if($('garaj').hidden){ if(tip === 'ucak') ucakSur(dt); else if(tip === 'gemi') gemiSur(dt, simdi / 1000); else if(tip === 'heli') heliSur(dt); else if(parasut) parasutSur(dt); else if(tip === 'yaya') yayaSur(dt); else sur(dt); vincGuncelle(dt); }
   ekGuncelle(dt, simdi / 1000);
   romorkGuncelle(dt);
-  yerGuncelle(simdi / 1000); parcaEkGuncelle(dt, simdi / 1000); yukGuncelle(); trafikGuncelle(dt); kirikGuncelle(dt);
+  yerGuncelle(simdi / 1000); parcaEkGuncelle(dt, simdi / 1000); yukGuncelle(); trafikGuncelle(dt); kirikGuncelle(dt); otobusGuncelle(dt);
   havaGrup.visible = Math.hypot(p.x - 20, p.z - 720 - HZ) < 560;
   gorevGuncelle(dt, simdi / 1000);
   parcaGuncelle(p.x, p.z, 1);
