@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-29-225054';
+const SURUM = '2026-12-29-225525';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -145,9 +145,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-29-225054"></script>
-<script src="../araba/insan.js?v=2026-12-29-225054"></script>
-<script src="modeller.js?v=2026-12-29-225054"></script>
+<script src="../araba/arac.js?v=2026-12-29-225525"></script>
+<script src="../araba/insan.js?v=2026-12-29-225525"></script>
+<script src="modeller.js?v=2026-12-29-225525"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -1747,14 +1747,14 @@ const kokpit = (() => {
   const M_ = {}, mal = (c, isik) => M_[c] || (M_[c] = isik ? new THREE.MeshBasicMaterial({color: c}) : new THREE.MeshLambertMaterial({color: c, emissive: c, emissiveIntensity: 0.12}));
   const ekle = (ana, geo, c, x, y, z, isik) => { const m = new THREE.Mesh(geo, mal(c, isik)); m.position.set(x, y, z); ana.add(m); return m; };
   const kutu = (ana, c, w, h, d, x, y, z, rz = 0, isik) => { const m = ekle(ana, BIR, c, x, y, z, isik); m.scale.set(w, h, d); m.rotation.z = rz; return m; };
-  g.add(en, kapali, yaris); en.add(kapali);
+  g.add(en, kapali, yaris); en.add(kapali); kapali.position.x = 0.3; // sol koltuktan bakış: araba sağa doğru uzanır
   // torpido, ön cam direkleri, tavan, dikiz aynası
-  kutu(kapali, 0x23262c, 1.7, 0.2, 0.12, 0, -0.275, -0.66); kutu(kapali, 0x3a3f48, 1.7, 0.016, 0.2, 0, -0.17, -0.68); kutu(kapali, 0x14161a, 1.7, 0.012, 0.01, 0, -0.222, -0.598);
-  for(const s of [-1, 1]){ kutu(kapali, 0x1b1d22, 0.055, 0.62, 0.02, s * 0.63, 0.08, -0.62, s * 0.3); const hx_ = s < 0 ? -0.58 : 0.48; // hava kanalı: gümüş çerçeve, ızgara
+  kutu(kapali, 0x23262c, 2.6, 0.2, 0.12, 0, -0.275, -0.66); kutu(kapali, 0x3a3f48, 2.6, 0.016, 0.2, 0, -0.17, -0.68); kutu(kapali, 0x14161a, 2.6, 0.012, 0.01, 0, -0.222, -0.598);
+  for(const s of [-1, 1]){ kutu(kapali, 0x1b1d22, 0.055, 0.62, 0.02, s < 0 ? -0.86 : 0.66, 0.08, -0.62, s * 0.3); const hx_ = s < 0 ? -0.6 : 0.33; // hava kanalı: gümüş çerçeve, ızgara
     kutu(kapali, 0x9aa3ad, 0.13, 0.075, 0.01, hx_, -0.215, -0.597); kutu(kapali, 0x0c0d10, 0.115, 0.061, 0.01, hx_, -0.215, -0.594);
     for(let i = 0; i < 4; i++) kutu(kapali, 0x4b5563, 0.112, 0.004, 0.004, hx_, -0.194 - i * 0.014, -0.587); }
-  kutu(kapali, 0x8a5a32, 1.7, 0.022, 0.01, 0, -0.262, -0.596); kutu(kapali, 0xcbd5e1, 1.7, 0.004, 0.012, 0, -0.248, -0.596);
-  const ekr = new THREE.Group(); ekr.position.set(-0.105, 0, 0); kapali.add(ekr); // ekran göstergelerin sağında
+  kutu(kapali, 0x8a5a32, 2.6, 0.022, 0.01, 0, -0.262, -0.596); kutu(kapali, 0xcbd5e1, 2.6, 0.004, 0.012, 0, -0.248, -0.596);
+  const ekr = new THREE.Group(); ekr.position.set(-0.085, 0, 0); kapali.add(ekr); // ekran göstergelerin sağında
   // orta ekran (yol haritası), radyo düğmeleri, vites
   kutu(ekr, 0x0c0d10, 0.19, 0.105, 0.015, 0.04, -0.205, -0.59); kutu(ekr, 0x1e6f4a, 0.172, 0.088, 0.004, 0.04, -0.205, -0.58, 0, true);
   kutu(ekr, 0xe5e7eb, 0.014, 0.088, 0.002, 0.025, -0.205, -0.576, -0.5, true); kutu(ekr, 0x38bdf8, 0.172, 0.01, 0.002, 0.04, -0.23, -0.575, 0.25, true); kutu(ekr, 0xfacc15, 0.014, 0.014, 0.002, 0.045, -0.2, -0.573, 0.8, true);
@@ -1762,9 +1762,11 @@ const kokpit = (() => {
   kutu(kapali, 0x14161a, 0.12, 0.07, 0.02, 0.2, -0.33, -0.57); kutu(kapali, 0x9aa3ad, 0.012, 0.07, 0.012, 0.2, -0.3, -0.555, -0.2); ekle(kapali, new THREE.CircleGeometry(0.022, 10), 0x2b2f36, 0.208, -0.265, -0.548);
   // yolcu tarafında torpido gözü
   kutu(kapali, 0x2d3138, 0.22, 0.07, 0.01, 0.36, -0.308, -0.592); kutu(kapali, 0xcbd5e1, 0.05, 0.008, 0.006, 0.36, -0.29, -0.583);
-  kutu(kapali, 0x1b1d22, 1.5, 0.08, 0.02, 0, 0.352, -0.62); kutu(kapali, 0x0c0d10, 0.012, 0.05, 0.01, 0.16, 0.29, -0.605); kutu(kapali, 0x0c0d10, 0.17, 0.055, 0.02, 0.16, 0.255, -0.6); kutu(kapali, 0x6f8aa3, 0.155, 0.042, 0.005, 0.16, 0.255, -0.588);
+  kutu(kapali, 0x1b1d22, 2.6, 0.08, 0.02, 0, 0.352, -0.62); kutu(kapali, 0x0c0d10, 0.012, 0.05, 0.01, 0.16, 0.29, -0.605); kutu(kapali, 0x0c0d10, 0.17, 0.055, 0.02, 0.16, 0.255, -0.6); kutu(kapali, 0x6f8aa3, 0.155, 0.042, 0.005, 0.16, 0.255, -0.588);
+  // sol kapı: hemen yanında; kol dayama ve kapı kolu
+  kutu(kapali, 0x2a2e35, 0.3, 0.3, 0.05, -0.99, -0.3, -0.53); kutu(kapali, 0x4b5563, 0.3, 0.014, 0.06, -0.99, -0.147, -0.53); kutu(kapali, 0xcbd5e1, 0.05, 0.01, 0.01, -0.88, -0.2, -0.5);
   // gösterge yuvası ve ibreler
-  const goster = new THREE.Group(), ibreler = []; kapali.add(goster); goster.position.x = -0.3 * 0.567 / 0.53; // solda, direksiyonun tam üstünde (derinlik farkı hesaplı)
+  const goster = new THREE.Group(), ibreler = []; kapali.add(goster); goster.position.x = -0.3; // direksiyonun tam üstünde
   kutu(goster, 0x14161a, 0.3, 0.1, 0.03, 0, -0.175, -0.585);
   for(const s of [-1, 1]){
     ekle(goster, new THREE.CircleGeometry(0.043, 16), 0xe5e7eb, s * 0.072, -0.172, -0.568, true); ekle(goster, new THREE.CircleGeometry(0.037, 16), 0x0b0f17, s * 0.072, -0.172, -0.567, true);
@@ -1784,7 +1786,7 @@ const kokpit = (() => {
   return {g, goster(acik, dt){
     g.visible = acik; if(!acik) return;
     const f1 = /Formula/.test(arac.ad); kapali.visible = dBas.visible = !f1; yaris.visible = f1;
-    en.scale.x = sik(camera.aspect / 2, 0.55, 1.4); dBas.position.x = -0.3 * en.scale.x; g.position.copy(camera.position); g.quaternion.copy(camera.quaternion);
+    en.scale.x = sik(camera.aspect / 2, 0.55, 1.4); g.position.copy(camera.position); g.quaternion.copy(camera.quaternion);
     teker.rotation.z = fd.rotation.z = donus * 1.6;
     const v = Math.min(1, Math.abs(hiz) / 45); ibreler[0].rotation.z = 2.2 - v * 4.4; ibreler[1].rotation.z = 1.8 - v * 2.4 - (Math.abs(hiz) > 1 ? 0.6 : 0);
   }};
