@@ -215,7 +215,8 @@ function kamyon(renk){
 function dorse(boy, renk){
   const g = new THREE.Group(), K = yapici(), b = P(renk), z0 = -boy - 1.6, z1 = 2.3, d = [-1.3, 0, 1.3];
   sase(K, -boy + 1.5, z1 - 0.1, 1.08);
-  K.or(b, [z0, z0 + 0.08, z1 - 0.06, z1].map((z, i) => { const p = i % 3 ? 0 : 0.06, w = 1.28 - p, u = 3.95 - p; return [[-w, 1.34 + p, z], [-w, u - 0.1, z], [-w + 0.1, u, z], [w - 0.1, u, z], [w, u - 0.1, z], [w, 1.34 + p, z]]; }));
+  K.or(b, [z0, z0 + 0.08, z1 - 0.06, z1].map((z, i) => { const p = i % 3 ? 0 : 0.06, w = 1.28 - p, u = 3.95 - p; return [[-w, 1.34 + p, z], [-w, u - 0.1, z], [-w + 0.1, u, z], [w - 0.1, u, z], [w, u - 0.1, z], [w, 1.34 + p, z]]; }), true, false); // içi boş, arkası açık
+  K.cokgen(b, [[-1.22, 1.4, z0], [-1.22, 3.79, z0], [-1.12, 3.89, z0], [1.12, 3.89, z0], [1.22, 3.79, z0], [1.22, 1.4, z0]], [0, 0, -1]); // ön duvar
   K.kutu2(0x9aa3ad, 2.58, 0.14, z1 - z0 - 0.1, 0, 1.33, (z0 + z1) / 2, 0, 0, 0, 0);                  // alt çerçeve
   K.kutu(SIYAH, 0.9, 0.08, 1.1, 0, 1.3, -boy);                                                         // çeki plakası
   iki(s => {
@@ -223,8 +224,13 @@ function dorse(boy, renk){
     for(const y of [0.6, 0.92]) K.kutu2(0xaab2bd, 0.05, 0.12, boy - 6.4, 1.22 * s, y, (-boy + 4.1 - 2.3) / 2, 0, 0, 0, 0);   // yan koruma
     for(let z = z0 + 0.5; z < z1; z += 1.6) K.kutu2(I(0xffb020), 0.03, 0.06, 0.14, 1.29 * s, 1.44, z, 0, 0, 0, 0);
   });
-  for(const x of [-0.02, 0.02]) K.kutu(SIYAH, 0.015, 2.45, 0.02, x, 2.65, z1 + 0.01);                   // arka kapılar
-  for(const x of [-0.8, -0.3, 0.3, 0.8]) K.boru(KROM, [x, 1.45, z1 + 0.05], [x, 3.82, z1 + 0.05], 0.022, 5);
+  for(const s of [-1, 1]){ // arka kapılar (ayrı parça: 🧳 ile açılır)
+    const kp = new THREE.Group(), C = yapici(); kp.name = s < 0 ? 'kapakSol' : 'kapakSag'; kp.position.set(s * 1.22, 0, z1 - 0.02);
+    C.kutu(b, 1.21, 2.45, 0.06, -s * 0.61, 2.62, 0.02, 0, 0, 0, 0);
+    for(const x of [0.42, 0.92]) C.boru(KROM, [-s * x, 1.45, 0.07], [-s * x, 3.8, 0.07], 0.022, 5);
+    C.kutu(SIYAH, 0.015, 2.45, 0.02, -s * 1.215, 2.62, 0.05, 0, 0, 0, 0);
+    C.bitir(kp); g.add(kp);
+  }
   K.kutu(KOYU, 2.45, 0.16, 0.12, 0, 0.95, z1 + 0.04); stoplar(K, z1 + 0.11, 0.75, 1.15, 0.89, 1.02);
   arkaCamurluk(K, d); K.bitir(g); tekerler(g, 1.17, d, 'cift'); return g;
 }

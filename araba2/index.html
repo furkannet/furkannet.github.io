@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-29-215625';
+const SURUM = '2026-12-29-215946';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -145,9 +145,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-29-215625"></script>
-<script src="../araba/insan.js?v=2026-12-29-215625"></script>
-<script src="modeller.js?v=2026-12-29-215625"></script>
+<script src="../araba/arac.js?v=2026-12-29-215946"></script>
+<script src="../araba/insan.js?v=2026-12-29-215946"></script>
+<script src="modeller.js?v=2026-12-29-215946"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -1975,7 +1975,9 @@ function parcaEkGuncelle(dt, zaman){
   const ic = kameraTur === 3;
   const kapiVar = !arac.ad.includes('Formula') && !arac.ad.includes('Otobüs');
   for(const k of kapilarP){ k.g.visible = k.delik.visible = k.koltuk.visible = kapiVar && acilis.kapi > 0.01; k.g.rotation.y = k.s * acilis.kapi * 1.05; }
-  bagajP.g.visible = bagajP.delik.visible = acilis.bagaj > 0.01; bagajP.g.rotation.x = -acilis.bagaj * 1.7;
+  const uzunD = arac.romork && arac.romork.boy > 5 ? arac.romork.dorse : null; // tırda 🧳 dorsenin arka kapılarını açar
+  bagajP.g.visible = bagajP.delik.visible = !uzunD && acilis.bagaj > 0.01; bagajP.g.rotation.x = -acilis.bagaj * 1.7;
+  if(uzunD) for(const c of uzunD.children) if(c.name === 'kapakSol' || c.name === 'kapakSag') c.rotation.y = (c.name === 'kapakSol' ? -1 : 1) * acilis.bagaj * 2.1;
   if(durumP.silecek) silecekFaz += dt * 5;
   for(const s of silecekler){ s.visible = durumP.silecek || ic; s.rotation.z = 1.35 - (durumP.silecek ? (1 - Math.cos(silecekFaz)) * 0.95 : 0); }
   const yanik = (zaman * 1.6) % 1 < 0.5;
@@ -1997,13 +1999,10 @@ function yukGuncelle(){
   if(tur === yukTur) return;
   yukTur = tur; if(yukGrup){ yukGrup.parent.remove(yukGrup); yukGrup = null; }
   if(!tur) return;
-  const d = arac.romork.dorse, q = d.position.clone(), r = d.rotation.clone();
-  d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.updateMatrixWorld(true);
-  const b = new THREE.Box3().setFromObject(d), z = (b.min.z + b.max.z) / 2, y = b.max.y;
-  d.position.copy(q); d.rotation.copy(r);
+  const d = arac.romork.dorse, uzun = arac.romork.boy > 5, z = uzun ? 0.2 : -0.6, k = uzun ? 1 : 0.7, y = uzun ? 1.37 : 1.31; // kasanın içi
   yukGrup = new THREE.Group(); d.add(yukGrup);
-  const koy_ = (mal, x, yy, zz) => { const m = new THREE.Mesh(yukG[g.tur], mal); m.position.set(x, yy, zz); yukGrup.add(m); };
-  if(g.tur === 'petrol') for(const x of [-0.6, 0.6]) for(const dz of [-1.3, 0, 1.3]) koy_(M(dz ? 0xb91c1c : 0x1d4ed8), x, y + 0.6, z + dz);
+  const koy_ = (mal, x, yy, zz) => { const m = new THREE.Mesh(yukG[g.tur], mal); m.position.set(x, yy, zz); if(g.tur === 'kereste') m.scale.z = uzun ? 1 : 0.85; yukGrup.add(m); };
+  if(g.tur === 'petrol') for(const x of [-0.6, 0.6]) for(const dz of [-1.3, 0, 1.3]) koy_(M(dz ? 0xb91c1c : 0x1d4ed8), x, y + 0.6, z + dz * k);
   else for(const [x, yy] of [[-0.6, 0.28], [0, 0.28], [0.6, 0.28], [-0.3, 0.78], [0.3, 0.78], [0, 1.28]]) koy_(M(0x9a6b3f), x, y + yy, z);
 }
 // ===== kaza parçaları =====
