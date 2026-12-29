@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-29-215946';
+const SURUM = '2026-12-29-220319';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -145,9 +145,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-29-215946"></script>
-<script src="../araba/insan.js?v=2026-12-29-215946"></script>
-<script src="modeller.js?v=2026-12-29-215946"></script>
+<script src="../araba/arac.js?v=2026-12-29-220319"></script>
+<script src="../araba/insan.js?v=2026-12-29-220319"></script>
+<script src="modeller.js?v=2026-12-29-220319"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -1754,10 +1754,11 @@ const kokpit = (() => {
     kutu(kapali, 0x9aa3ad, 0.13, 0.075, 0.01, hx_, -0.215, -0.597); kutu(kapali, 0x0c0d10, 0.115, 0.061, 0.01, hx_, -0.215, -0.594);
     for(let i = 0; i < 4; i++) kutu(kapali, 0x4b5563, 0.112, 0.004, 0.004, hx_, -0.194 - i * 0.014, -0.587); }
   kutu(kapali, 0x8a5a32, 1.7, 0.022, 0.01, 0, -0.262, -0.596); kutu(kapali, 0xcbd5e1, 1.7, 0.004, 0.012, 0, -0.248, -0.596);
+  const ekr = new THREE.Group(); ekr.position.x = -0.09; kapali.add(ekr); // ekran direksiyona yakın
   // orta ekran (yol haritası), radyo düğmeleri, vites
-  kutu(kapali, 0x0c0d10, 0.19, 0.105, 0.015, 0.04, -0.205, -0.59); kutu(kapali, 0x1e6f4a, 0.172, 0.088, 0.004, 0.04, -0.205, -0.58, 0, true);
-  kutu(kapali, 0xe5e7eb, 0.014, 0.088, 0.002, 0.025, -0.205, -0.576, -0.5, true); kutu(kapali, 0x38bdf8, 0.172, 0.01, 0.002, 0.04, -0.23, -0.575, 0.25, true); kutu(kapali, 0xfacc15, 0.014, 0.014, 0.002, 0.045, -0.2, -0.573, 0.8, true);
-  for(const [x, c] of [[-0.03, 0xef4444], [0.005, 0x9aa3ad], [0.075, 0x9aa3ad], [0.11, 0x22c55e]]) ekle(kapali, new THREE.CircleGeometry(0.012, 10), c, x, -0.29, -0.585, true);
+  kutu(ekr, 0x0c0d10, 0.19, 0.105, 0.015, 0.04, -0.205, -0.59); kutu(ekr, 0x1e6f4a, 0.172, 0.088, 0.004, 0.04, -0.205, -0.58, 0, true);
+  kutu(ekr, 0xe5e7eb, 0.014, 0.088, 0.002, 0.025, -0.205, -0.576, -0.5, true); kutu(ekr, 0x38bdf8, 0.172, 0.01, 0.002, 0.04, -0.23, -0.575, 0.25, true); kutu(ekr, 0xfacc15, 0.014, 0.014, 0.002, 0.045, -0.2, -0.573, 0.8, true);
+  for(const [x, c] of [[-0.03, 0xef4444], [0.005, 0x9aa3ad], [0.075, 0x9aa3ad], [0.11, 0x22c55e]]) ekle(ekr, new THREE.CircleGeometry(0.012, 10), c, x, -0.29, -0.585, true);
   kutu(kapali, 0x14161a, 0.12, 0.07, 0.02, 0.2, -0.33, -0.57); kutu(kapali, 0x9aa3ad, 0.012, 0.07, 0.012, 0.2, -0.3, -0.555, -0.2); ekle(kapali, new THREE.CircleGeometry(0.022, 10), 0x2b2f36, 0.208, -0.265, -0.548);
   // yolcu tarafında torpido gözü
   kutu(kapali, 0x2d3138, 0.22, 0.07, 0.01, 0.36, -0.308, -0.592); kutu(kapali, 0xcbd5e1, 0.05, 0.008, 0.006, 0.36, -0.29, -0.583);
@@ -1788,6 +1789,24 @@ const kokpit = (() => {
     const v = Math.min(1, Math.abs(hiz) / 45); ibreler[0].rotation.z = 2.2 - v * 4.4; ibreler[1].rotation.z = 1.8 - v * 2.4 - (Math.abs(hiz) > 1 ? 0.6 : 0);
   }};
 })();
+// kaza olunca ön cam çatlar (içten görünüşte, her araçta)
+const catlak = (() => {
+  const g = new THREE.Group(), mal = new THREE.MeshBasicMaterial({color: 0xeef6ff, transparent: true, opacity: 0.75, depthTest: false, depthWrite: false}), BIR = new THREE.BoxGeometry(1, 1, 1);
+  const kol = (ana, x, y, a, u) => { const m = new THREE.Mesh(BIR, mal); m.scale.set(u, 0.0022, 0.001); m.position.set(x + Math.cos(a) * u / 2, y + Math.sin(a) * u / 2, 0); m.rotation.z = a; m.renderOrder = 9; ana.add(m); };
+  const yama = (x, y, boy) => {
+    const k = new THREE.Group(); g.add(k);
+    for(let i = 0; i < 9; i++){ const a = i * 0.7 + Math.sin(i * 7) * 0.25, u = boy * (0.55 + 0.45 * Math.abs(Math.sin(i * 3.1))), mx = x + Math.cos(a) * u * 0.55, my = y + Math.sin(a) * u * 0.55;
+      kol(k, x, y, a, u * 0.55); kol(k, mx, my, a + 0.3, u * 0.5); kol(k, x + Math.cos(a) * boy * 0.28, y + Math.sin(a) * boy * 0.28, a + 1.95, boy * 0.2); }
+    return k;
+  };
+  const ilk = yama(0.2, 0.08, 0.17), iki = yama(-0.33, 0.13, 0.13);
+  g.visible = false; scene.add(g);
+  return {g, goster(acik){
+    g.visible = acik && ek.hasar >= 25; if(!g.visible) return;
+    iki.visible = ek.hasar >= 60; g.position.copy(camera.position); g.quaternion.copy(camera.quaternion); g.translateZ(-0.6);
+    g.scale.set(sik(camera.aspect / 2, 0.55, 1.4), 1, 1);
+  }};
+})();
 // jet ve nitro alevi: egzozun arkasında iki katlı parlak koni
 const alev = (() => {
   const geo = new THREE.ConeGeometry(1, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
@@ -1815,7 +1834,7 @@ function icKamera(dt){
   if(icModel && icModel !== m){ donerArabasi.ic(icModel, false); icModel = null; }
   const yakin_ = ic ? 0.15 : 0.3; if(camera.near !== yakin_){ camera.near = yakin_; camera.updateProjectionMatrix(); }
   if(kisi) kisi.visible = !(ic && tip === 'yaya');
-  if(!ic){ kokpit.goster(false); return; }
+  if(!ic){ kokpit.goster(false); catlak.goster(false); return; }
   jip.updateMatrixWorld();
   if(m){ donerArabasi.ic(m, true); icModel = m; donerArabasi.guncelle(-donus, Math.abs(hiz) * 3.6, dt); const g = m.userData.arac.goz; goz.set(g.x, g.y + m.position.y, g.z); }
   else if(tip === 'kara' && arac.goz) goz.set(...arac.goz);
@@ -1823,12 +1842,12 @@ function icKamera(dt){
   else if(tip === 'yaya') goz.set(0, 1.9, -0.2);
   else goz.set(...jip.children[0].userData.goz);
   camera.position.copy(jip.localToWorld(goz)); camera.quaternion.copy(jip.quaternion).multiply(egimQ);
-  kokpit.goster(tip === 'kara' && !m, dt);
+  kokpit.goster(tip === 'kara' && !m, dt); catlak.goster(tip === 'kara');
 }
 function ekGuncelle(dt, zaman){
   yarisGuncelle(dt); cekiciGuncelle(); hazineGuncelle(); rozetGuncelle(dt); sesGuncelle(dt); gokGuncelle(dt);
   for(let i = 0; i < 6; i++){
-    const m = duman[i]; m.visible = ek.hasar > 60 && tip === 'kara';
+    const m = duman[i]; m.visible = ek.hasar > 60 && tip === 'kara' && kameraTur !== 3;
     if(m.visible){ const t = (zaman * 0.8 + i / 6) % 1; m.position.set(p.x - Math.sin(yon) * 1.6 + Math.sin(i * 2) * t, p.y + 1.4 + t * 2.5, p.z - Math.cos(yon) * 1.6); m.scale.setScalar(0.4 + t); }
   }
 }
@@ -1899,6 +1918,10 @@ const kapilarP = [-1, 1].map(s => {
 });
 const bagajP = {g: menteşe(), delik: kutuM(ekParca, deligiM, 1, 1, 1, 0, 0, 0)}; bagajP.sac = kutuM(bagajP.g, kapiM, 1, 1, 1, 0, 0, 0); bagajP.kol = kutuM(bagajP.g, deligiM, 1, 1, 1, 0, 0, 0);
 const silecekler = [-0.4, 0.3].map(x => { const g = menteşe(); g.userData.x = x; kutuM(g, deligiM, 0.035, 0.5, 0.035, 0, 0.25, 0); return g; });
+// kaza hasarı: sarkan tampon, kopup sallanan far, bükülüp kalkan kaput
+const tamponM = new THREE.MeshLambertMaterial({color: 0x2b2f36});
+const tampon = kutuM(ekParca, tamponM, 1, 1, 1, 0, 0, 0), farK = kutuM(ekParca, tamponM, 1, 1, 1, 0, 0, 0);
+const kaput = menteşe(), kaputSac = kutuM(kaput, kapiM, 1, 1, 1, 0, 0, 0);
 const sinyaller = [-1, 1].map(s => [0, 1].map(() => kutuM(ekParca, sinyalM, 0.2, 0.14, 0.2, 0, 0, 0)));
 const olcuK = new THREE.Box3();
 function olcuAl(m){ // aracın boyu (model başına bir kez)
@@ -1933,7 +1956,8 @@ function govdeOlc(m, o){
     for(const z of [kz + 0.15, kz + kb / 2, kz + kb - 0.15]) yan.push([[6, y, z], [-1, 0, 0]]);
     for(const x of [-0.6, 0.45, 0.65]) arka.push([[x, y, 14], [0, 0, -1]]);
   }
-  return {goz: goz_, kemer, alt, ust, kz, kb,
+  const bur = yuzey(m, [-0.4, 0.35].map(q => [[q, 6, o.z0 + 0.7], [0, -1, 0]])).map(q => q.y);
+  return {goz: goz_, kemer, alt, ust, kz, kb, kaput: sik(ortanca(bur, kemer - 0.2), alt + 0.15, kemer + 0.1),
     x: sik(ortanca(yuzey(m, yan).map(q => q.x), o.w), o.w * 0.6, o.w + 0.1),
     arka: sik(ortanca(yuzey(m, arka).map(q => q.z), o.z1), o.z1 - 0.9, o.z1)};
 }
@@ -1962,6 +1986,11 @@ function parcaYerlestir(){
   koy3(bagajP.sac, x * 1.65, bh, 0.07, 0, -bh / 2, 0);
   koy3(bagajP.kol, 0.28, 0.05, 0.03, 0, -bh * 0.75, 0.05);
   for(const s of silecekler) s.position.set(s.userData.x, g.goz[1] - 0.45, g.goz[2] - 0.8);
+  koy3(tampon, x * 2.05, 0.17, 0.16, -0.1, alt - 0.08, o.z0 - 0.02); tampon.rotation.z = 0.2; // bir ucu yerde
+  koy3(farK, 0.26, 0.18, 0.12, x * 0.62, alt + 0.02, o.z0 - 0.1); farK.rotation.z = -0.5;
+  const ky = g.kaput, kboy = sik(g.goz[2] - 0.85 - o.z0, 0.4, 1.5);
+  kaput.position.set(0, ky + 0.04, o.z0 + 0.15 + kboy); kaput.rotation.set(0.3, 0, 0.07); // camın dibinden menteşeli
+  koy3(kaputSac, x * 1.7, 0.06, kboy, 0, 0, -kboy / 2);
   sinyaller.forEach((l, i) => { const s = i ? 1 : -1; l[0].position.set(s * (x - 0.12), alt + 0.2, o.z0 + 0.06); l[1].position.set(s * (x - 0.12), alt + 0.3, g.arka + 0.03); });
 }
 const arabaModeli = () => jip.children.find(c => c !== ekParca);
@@ -1971,7 +2000,8 @@ function parcaEkGuncelle(dt, zaman){
   if(!m) return;
   if(m !== olcuM){ olcuM = m; olcu = olcuAl(m); durumP.kapi = durumP.bagaj = false; acilis.kapi = acilis.bagaj = 0; parcaYerlestir(); }
   m.scale.set(1, 1 - ek.hasar * 0.0008, 1 - ek.hasar * 0.0015); // hasarlı araç ezik; tamir edince düzelir
-  for(const k in acilis) acilis[k] += sik((durumP[k] ? 1 : ek.hasar >= 60 ? 0.45 : 0) - acilis[k], -dt * 2.5, dt * 2.5);
+  tampon.visible = farK.visible = ek.hasar >= 25; kaput.visible = ek.hasar >= 40 && kameraTur !== 3; // içten bakarken yolu kapatmasın
+  for(const k in acilis) acilis[k] += sik((durumP[k] ? 1 : 0) - acilis[k], -dt * 2.5, dt * 2.5);
   const ic = kameraTur === 3;
   const kapiVar = !arac.ad.includes('Formula') && !arac.ad.includes('Otobüs');
   for(const k of kapilarP){ k.g.visible = k.delik.visible = k.koltuk.visible = kapiVar && acilis.kapi > 0.01; k.g.rotation.y = k.s * acilis.kapi * 1.05; }
