@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-29-214708';
+const SURUM = '2026-12-29-215428';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -145,9 +145,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-29-214708"></script>
-<script src="../araba/insan.js?v=2026-12-29-214708"></script>
-<script src="modeller.js?v=2026-12-29-214708"></script>
+<script src="../araba/arac.js?v=2026-12-29-215428"></script>
+<script src="../araba/insan.js?v=2026-12-29-215428"></script>
+<script src="modeller.js?v=2026-12-29-215428"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -1362,7 +1362,7 @@ const kayitli = (k, v) => ({g: () => oku(k, v), s: x => yaz(k, x)});
 const ek = {hasar: oku('hasar', 0), sayi: oku('gorevSayi', 0), yaris: oku('yaris', 0), mod: oku('mod', 0), hazine: oku('hazine', 0), rozet: oku('rozet', 0)};
 const seviyeNo = () => 1 + Math.floor(ek.sayi / 3);
 // ---- hasar ----
-function hasarAl(v){ if(v < 9) return; ek.hasar = Math.min(100, ek.hasar + Math.round(v * 0.6)); yaz('hasar', ek.hasar); }
+function hasarAl(v){ if(v < 9) return; parcaSac(p.x - Math.sin(yon) * 2 * Math.sign(hiz || 1), p.y + 1, p.z - Math.cos(yon) * 2 * Math.sign(hiz || 1), kapiM.color.getHex(), v); ek.hasar = Math.min(100, ek.hasar + Math.round(v * 0.6)); yaz('hasar', ek.hasar); }
 const duman = Array.from({length: 6}, (_, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), M(0x555555)); m.visible = false; scene.add(m); return m; });
 const ekHiz = () => (ek.hasar > 60 ? 0.6 : 1) * (hava === 1 ? 0.9 : 1) * (nitroda() ? 1.35 : 1);
 const nitroda = () => !!(bas.nitro || tus.n) && tip === 'kara';
@@ -1374,11 +1374,18 @@ let kisi = null, adim = 0;
 // ===== yürüme ve envanter: dünyaya en fazla 2 araç konur =====
 const konan = []; // {t: 'kara'|'ucak'|'heli', i, m}
 const aracAdi = (t, i) => t === 'kara' ? ARACLAR2[i].ad : UCAKLAR[t === 'heli' ? UCAKLAR.findIndex(a => a.heli) : i].ad;
-function kaldir(t, i){ const n = konan.findIndex(k => k.t === t && k.i === i); if(n >= 0) scene.remove(konan.splice(n, 1)[0].m); }
-function koy(t, i, x, z, bak){
-  kaldir(t, i); while(konan.length >= 2) scene.remove(konan.shift().m);
+const konanSil = k => { scene.remove(k.m); if(k.d) scene.remove(k.d); };
+function kaldir(t, i){ const n = konan.findIndex(k => k.t === t && k.i === i); if(n >= 0) konanSil(konan.splice(n, 1)[0]); }
+function koy(t, i, x, z, bak, ry = bak){
+  kaldir(t, i); while(konan.length >= 2) konanSil(konan.shift());
   const m = esModel({t, i, r: t === 'kara' && i ? RENKLER2[oku('renk', 0) % RENKLER2.length] : 0});
   m.position.set(x, yukseklik(x, z), z); m.rotation.set(0, bak, 0); scene.add(m); konan.push({t, i, m});
+  const R = t === 'kara' && ARACLAR2[i].romork;
+  if(R){ // römork ya da dorse de arkasında durur
+    const k = konan[konan.length - 1], g = R.dorse.clone(), bag = R.bag || 2.7;
+    const dx = x + Math.sin(bak) * bag + Math.sin(ry) * R.boy, dz = z + Math.cos(bak) * bag + Math.cos(ry) * R.boy, dy = yukseklik(dx, dz);
+    g.visible = true; g.position.set(dx, dy, dz); g.rotation.set(Math.atan2(m.position.y - dy, R.boy), ry, 0, 'YXZ'); scene.add(g); k.d = g; k.ry = ry;
+  }
 }
 function yayaOl(){
   kisi = kisi || donerInsani('#3498db', '#2c3e50', '#f1c27d', '#4a2c17', {tip: 'tisort'});
@@ -1390,7 +1397,7 @@ function yayaOl(){
 function aractanIn(){ // sürülen araç olduğu yerde kalır
   const t = tip, i = t === 'kara' ? aracNo : t === 'ucak' ? filoSecili('ucak') : 0, x = p.x, z = p.z, bak = yon, ara = t === 'kara' ? 2.6 : 6;
   if(t !== 'kara') karaya(x, z, bak); // uçuş ayarlarını sıfırlar
-  koy(t, i, x, z, bak);
+  koy(t, i, x, z, bak, t === 'kara' ? romorkYon : bak);
   for(const y of [-ara, ara, 0]){ const nx = x + Math.cos(bak) * y, nz = z - Math.sin(bak) * y; if(yukseklik(nx, nz) > 0.3){ p.set(nx, 0, nz); break; } }
   yayaOl();
 }
@@ -1398,7 +1405,7 @@ function yakinKonan(){ return konan.findIndex(k => Math.hypot(k.m.position.x - p
 function konanaBin(n){
   const k = konan[n]; if(!k) return;
   const x = k.m.position.x, z = k.m.position.z, bak = k.m.rotation.y; kaldir(k.t, k.i);
-  if(k.t === 'kara'){ durum.arac = k.i; yaz('arac', k.i); karaya(x, z, bak); return; }
+  if(k.t === 'kara'){ durum.arac = k.i; yaz('arac', k.i); karaya(x, z, bak); if(k.ry !== undefined) romorkYon = k.ry; return; }
   karaya(x, z, bak);
   if(k.t === 'ucak'){ yaz('ucak', k.i); ucagaBin(); } else { mod('heli'); p.set(x, yukseklik(x, z), z); yon = kamYon.a = bak; }
 }
@@ -1951,7 +1958,8 @@ function parcaEkGuncelle(dt, zaman){
   ekParca.visible = !!m && $('garaj').hidden;
   if(!m) return;
   if(m !== olcuM){ olcuM = m; olcu = olcuAl(m); durumP.kapi = durumP.bagaj = false; acilis.kapi = acilis.bagaj = 0; parcaYerlestir(); }
-  for(const k in acilis) acilis[k] += sik((durumP[k] ? 1 : 0) - acilis[k], -dt * 2.5, dt * 2.5);
+  m.scale.set(1, 1 - ek.hasar * 0.0008, 1 - ek.hasar * 0.0015); // hasarlı araç ezik; tamir edince düzelir
+  for(const k in acilis) acilis[k] += sik((durumP[k] ? 1 : ek.hasar >= 60 ? 0.45 : 0) - acilis[k], -dt * 2.5, dt * 2.5);
   const ic = kameraTur === 3;
   const kapiVar = !arac.ad.includes('Formula') && !arac.ad.includes('Otobüs');
   for(const k of kapilarP){ k.g.visible = k.delik.visible = k.koltuk.visible = kapiVar && acilis.kapi > 0.01; k.g.rotation.y = k.s * acilis.kapi * 1.05; }
@@ -1986,6 +1994,30 @@ function yukGuncelle(){
   if(g.tur === 'petrol') for(const x of [-0.6, 0.6]) for(const dz of [-1.3, 0, 1.3]) koy_(M(dz ? 0xb91c1c : 0x1d4ed8), x, y + 0.6, z + dz);
   else for(const [x, yy] of [[-0.6, 0.28], [0, 0.28], [0.6, 0.28], [-0.3, 0.78], [0.3, 0.78], [0, 1.28]]) koy_(M(0x9a6b3f), x, y + yy, z);
 }
+// ===== kaza parçaları =====
+const kirik = [], kirikG = new THREE.BoxGeometry(1, 1, 1);
+for(let i = 0; i < 40; i++){ const m = new THREE.Mesh(kirikG, M(0x111111)); m.visible = false; scene.add(m); kirik.push({m, vx: 0, vy: 0, vz: 0, sure: 0, yari: 0}); }
+let kirikSira = 0;
+function parcaSac(x, y, z, renk, guc){
+  const n = Math.min(14, 4 + Math.round(guc / 3));
+  for(let i = 0; i < n; i++){
+    const q = kirik[kirikSira = (kirikSira + 1) % kirik.length], a = Math.random() * 6.283, h = 2 + Math.random() * Math.min(12, guc * 0.5);
+    q.m.material = M(i % 3 === 2 ? 0x1f2937 : i % 5 === 4 ? 0x9cc7e8 : renk); // kaporta, plastik, cam
+    q.m.scale.set(0.2 + Math.random() * 0.6, 0.06 + Math.random() * 0.14, 0.15 + Math.random() * 0.4);
+    q.m.position.set(x, y, z); q.m.visible = true; q.vx = Math.cos(a) * h; q.vz = Math.sin(a) * h; q.vy = 3 + Math.random() * 7; q.sure = 9; q.yari = q.m.scale.y / 2;
+  }
+}
+function kirikGuncelle(dt){
+  for(const q of kirik){
+    if(!q.m.visible) continue;
+    if((q.sure -= dt) <= 0){ q.m.visible = false; continue; }
+    if(q.vy === 0 && q.vx === 0) continue;
+    const o = q.m.position; q.vy -= 22 * dt; o.x += q.vx * dt; o.y += q.vy * dt; o.z += q.vz * dt;
+    q.m.rotation.x += q.vz * dt; q.m.rotation.z -= q.vx * dt;
+    const yer = yukseklik(o.x, o.z) + q.yari;
+    if(o.y <= yer){ o.y = yer; q.vy = Math.abs(q.vy) < 3 ? 0 : -q.vy * 0.35; q.vx *= 0.6; q.vz *= 0.6; if(!q.vy){ q.vx = q.vz = 0; q.m.rotation.x = q.m.rotation.z = 0; } }
+  }
+}
 // ===== trafik: adanın halka yolunda giden araçlar =====
 const trafik = [0, 3, 4, 7, 9, 11].map((n, i) => {
   const m = donerArabasi(ARABALAR[n % ARABALAR.length]); m.visible = false; scene.add(m);
@@ -1995,32 +2027,46 @@ function trafikKoy(t, ada){ // oyuncunun biraz uzağına
   let en = 0, u = Infinity;
   for(let i = 0; i < 900; i += 6){ const q = ada.yol[i], v = (q[0] - p.x) ** 2 + (q[1] - p.z) ** 2; if(v < u){ u = v; en = i; } }
   t.ada = ada; t.i = (en + (t.no % 2 ? -1 : 1) * (30 + t.no * 9) + 1800) % 900; t.hiz = t.istek;
+  t.ox = t.oz = t.vx = t.vz = t.don = t.sersem = 0; t.m.scale.set(1, 1, 1);
 }
 function trafikGuncelle(dt){
   for(const t of trafik){
     if(t.ada !== buAda || (t.x - p.x) ** 2 + (t.z - p.z) ** 2 > 360 * 360) trafikKoy(t, buAda);
     const l = t.ada.yol, i = t.i | 0, f = t.i - i, a = l[i], b = l[i + 1];
     const u = uz(b[0] - a[0], b[1] - a[1]) || 1, fx = (b[0] - a[0]) / u * t.yon, fz = (b[1] - a[1]) / u * t.yon;
-    const x = a[0] + (b[0] - a[0]) * f - fz * 2.75, z = a[1] + (b[1] - a[1]) * f + fx * 2.75; // sağ şerit
+    // itilme: kayar, yavaşlar; sonra yavaşça şeridine döner
+    t.ox += t.vx * dt; t.oz += t.vz * dt; const surt = Math.max(0, 1 - dt * 2.5); t.vx *= surt; t.vz *= surt;
+    if(t.sersem > 0) t.sersem -= dt;
+    else { const u_ = uz(t.ox, t.oz), k = u_ > 0.01 ? Math.max(0, u_ - 2.5 * dt) / u_ : 0; t.ox *= k; t.oz *= k; t.don *= Math.max(0, 1 - dt * 1.5); }
+    const x = a[0] + (b[0] - a[0]) * f - fz * 2.75 + t.ox, z = a[1] + (b[1] - a[1]) * f + fx * 2.75 + t.oz; // sağ şerit
     // önünde oyuncu ya da başka araç varsa dur
     let dur = false;
     const onde = (ox, oz) => { const dx = ox - x, dz = oz - z, on = dx * fx + dz * fz; return on > 0 && on < 14 && Math.abs(dx * -fz + dz * fx) < 2.4; };
     if(p.y - yukseklik(p.x, p.z) < 2 && onde(p.x, p.z)) dur = true;
     for(const o of trafik) if(o !== t && o.yon === t.yon && onde(o.x, o.z)) dur = true;
+    if(t.sersem > 0) dur = true;
     t.hiz += sik((dur ? 0 : t.istek) - t.hiz, -30 * dt, 6 * dt);
     t.i = (t.i + t.yon * t.hiz * dt / u + 900) % 900; t.x = x; t.z = z;
     const uzak = (x - p.x) ** 2 + (z - p.z) ** 2;
     t.m.visible = uzak < 300 * 300;
     if(t.m.visible){
       const y = yukseklik(x, z);
-      t.m.position.set(x, y, z); t.m.rotation.set(Math.atan2(yukseklik(x + fx * 1.4, z + fz * 1.4) - y, 1.4), Math.atan2(-fx, -fz), 0, 'YXZ');
+      t.m.position.set(x, y, z); t.m.rotation.set(Math.atan2(yukseklik(x + fx * 1.4, z + fz * 1.4) - y, 1.4), Math.atan2(-fx, -fz) + t.don, 0, 'YXZ');
       for(const q of t.teker) q.rotation.x -= t.hiz * dt / 0.4;
     }
     // çarpışma
     const r = tip === 'yaya' ? 2 : 3.2;
     if((tip === 'kara' || tip === 'yaya') && !parasut && uzak < r * r && Math.abs(p.y - t.m.position.y) < 2.5){
       const k = Math.sqrt(uzak) || 1; p.x = x + (p.x - x) / k * r; p.z = z + (p.z - z) / k * r;
-      if(tip === 'kara' && Math.abs(hiz) > 3){ hasarAl(Math.abs(hiz)); hiz *= -0.25; }
+      if(tip === 'kara' && Math.abs(hiz) > 2){ // çarpılan araç itilir
+        const ix = -Math.sin(yon) * hiz, iz = -Math.cos(yon) * hiz;
+        if(uz(ix, iz) * 0.6 > uz(t.vx, t.vz)){ t.vx = ix * 0.6; t.vz = iz * 0.6; } t.sersem = 3; t.don += sik((ix * (z - p.z) - iz * (x - p.x)) * 0.03, -0.8, 0.8);
+        if(Math.abs(hiz) >= 9){
+          hasarAl(Math.abs(hiz)); parcaSac(x, t.m.position.y + 1, z, 0xcbd5e1, Math.abs(hiz));
+          t.m.scale.set(1, Math.max(0.82, t.m.scale.y - 0.07), Math.max(0.78, t.m.scale.z - 0.1));
+        }
+        hiz *= 0.55;
+      }
       t.hiz = 0;
     }
   }
@@ -2042,7 +2088,7 @@ function dongu(simdi){
   if($('garaj').hidden){ if(tip === 'ucak') ucakSur(dt); else if(tip === 'gemi') gemiSur(dt, simdi / 1000); else if(tip === 'heli') heliSur(dt); else if(parasut) parasutSur(dt); else if(tip === 'yaya') yayaSur(dt); else sur(dt); vincGuncelle(dt); }
   ekGuncelle(dt, simdi / 1000);
   romorkGuncelle(dt);
-  yerGuncelle(simdi / 1000); parcaEkGuncelle(dt, simdi / 1000); yukGuncelle(); trafikGuncelle(dt);
+  yerGuncelle(simdi / 1000); parcaEkGuncelle(dt, simdi / 1000); yukGuncelle(); trafikGuncelle(dt); kirikGuncelle(dt);
   havaGrup.visible = Math.hypot(p.x - 20, p.z - 720 - HZ) < 560;
   gorevGuncelle(dt, simdi / 1000);
   parcaGuncelle(p.x, p.z, 1);
