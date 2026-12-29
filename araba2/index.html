@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-29-230227';
+const SURUM = '2026-12-29-231929';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -145,9 +145,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-29-230227"></script>
-<script src="../araba/insan.js?v=2026-12-29-230227"></script>
-<script src="modeller.js?v=2026-12-29-230227"></script>
+<script src="../araba/arac.js?v=2026-12-29-231929"></script>
+<script src="../araba/insan.js?v=2026-12-29-231929"></script>
+<script src="modeller.js?v=2026-12-29-231929"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -2028,10 +2028,13 @@ function parcaEkGuncelle(dt, zaman){
   if(m !== olcuM){ olcuM = m; olcu = olcuAl(m); durumP.kapi = durumP.bagaj = false; acilis.kapi = acilis.bagaj = 0; parcaYerlestir(); }
   m.scale.set(1, 1 - ek.hasar * 0.0008, 1 - ek.hasar * 0.0015); // hasarlı araç ezik; tamir edince düzelir
   tampon.visible = farK.visible = ek.hasar >= 5; kaput.visible = ek.hasar >= 20 && kameraTur !== 3; // içten bakarken yolu kapatmasın
-  for(const k in acilis) acilis[k] += sik((durumP[k] ? 1 : 0) - acilis[k], -dt * 2.5, dt * 2.5);
+  for(const k in acilis) acilis[k] += sik((durumP[k] || (k === 'kapi' && otoKapi > 0) ? 1 : 0) - acilis[k], -dt * 2.5, dt * 2.5);
   const ic = kameraTur === 3;
   const kapiVar = !arac.ad.includes('Formula') && !arac.ad.includes('Otobüs');
   for(const k of kapilarP){ k.g.visible = k.delik.visible = k.koltuk.visible = kapiVar && acilis.kapi > 0.01; k.g.rotation.y = k.s * acilis.kapi * 1.05; }
+  if(arac.ad.includes('Otobüs')) for(const c of m.children) if(c.name === 'kanat'){ // otobüs kapısı: önce dışarı çıkar, sonra yana kayar
+    const u = c.userData; c.position.x = u.x + Math.min(1, acilis.kapi * 4) * 0.07; c.position.z = u.z + u.yon * acilis.kapi * 0.4;
+  }
   const uzunD = arac.romork && arac.romork.boy > 5 ? arac.romork.dorse : null; // tırda 🧳 dorsenin arka kapılarını açar
   bagajP.g.visible = bagajP.delik.visible = !uzunD && acilis.bagaj > 0.01; bagajP.g.rotation.x = -acilis.bagaj * 1.7;
   if(uzunD) for(const c of uzunD.children) if(c.name === 'kapakSol' || c.name === 'kapakSag') c.rotation.y = (c.name === 'kapakSol' ? -1 : 1) * acilis.bagaj * 2.1;
@@ -2071,6 +2074,7 @@ const beklerler = [['#e11d48', '#1f2937'], ['#16a34a', '#475569'], ['#f59e0b', '
   const m = donerInsani(a, b, i % 2 ? '#e0ac69' : '#f1c27d', i % 3 ? '#2b1b10' : '#6b4423', {tip: 'tisort'}); m.visible = false; scene.add(m); return m;
 }); // son kişi: inen yolcu
 const durakIsik = new THREE.Mesh(hedefIsik.geometry, new THREE.MeshBasicMaterial({color: 0xfacc15, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false})); durakIsik.visible = false; scene.add(durakIsik);
+let otoKapi = 0; // durakta yolcu inip binerken kapılar kendiliğinden açılır
 let durakYakin = null, durakSure = 0, inenSure = 0, inecekYer = null;
 function yolcuBinsin(b){
   const acikAda = ADALAR.filter((a, i) => acik(i)), ada = Math.random() < 0.15 ? acikAda[Math.random() * acikAda.length | 0] : b.ada, l = ada.duraklar.filter(q => q !== b);
@@ -2096,6 +2100,7 @@ function otobusGuncelle(dt){
     inen.position.set(x, yukseklik(x, z), z); inen.rotation.y = en.bak + Math.PI;
     const s = Math.sin(inenSure * 12) * 0.6; inen.getObjectByName('legL').rotation.x = s; inen.getObjectByName('legR').rotation.x = -s;
   }
+  if(otoKapi > 0) otoKapi -= dt;
   inecekYer = null;
   if(!otobuste()){ durakIsik.visible = false; return; }
   let eu = Infinity;
@@ -2105,7 +2110,8 @@ function otobusGuncelle(dt){
   }
   durakIsik.visible = !!inecekYer; if(inecekYer) durakIsik.position.set(inecekYer.x, inecekYer.y + 40, inecekYer.z);
   // durakta durunca: önce inenler, sonra binenler (tek tek)
-  if(!en || u > 17 * 17 || Math.abs(hiz) > 1.2){ durakSure = 0.5; return; }
+  if(!en || u > 17 * 17 || Math.abs(hiz) > 1.2){ durakSure = 0.6; if(Math.abs(hiz) > 1.2) otoKapi = 0; return; }
+  if(yolcular.some(y => y.hedef === en) || (en.bekleyen > 0 && yolcular.length < OTO_YER)) otoKapi = 1.3;
   if((durakSure -= dt) > 0) return;
   durakSure = 0.7;
   const n = yolcular.findIndex(y => y.hedef === en);
