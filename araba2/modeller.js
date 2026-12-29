@@ -211,6 +211,23 @@ function kamyon(renk){
   K.kutu(KOYU, 2.4, 0.14, 0.1, 0, 0.92, 3.04); stoplar(K, 3.09, 0.72, 1.12, 0.84, 1.0); K.kutu2(SIYAH, 0.5, 0.5, 0.03, 1.18, 0.5, 2.95);
   K.bitir(g); tekerler(g, 1.17, [-1.9]); tekerler(g, 1.17, [0.9, 2.2], 'cift'); return g;
 }
+// tır dorsesi: uzun beyaz kasa, önü çekicinin üstüne oturur, arkada 3 dingil. z=0 ortadaki dingil, çeki tablası z=-boy
+function dorse(boy, renk){
+  const g = new THREE.Group(), K = yapici(), b = P(renk), z0 = -boy - 1.6, z1 = 2.3, d = [-1.3, 0, 1.3];
+  sase(K, -boy + 1.5, z1 - 0.1, 1.08);
+  K.or(b, [z0, z0 + 0.08, z1 - 0.06, z1].map((z, i) => { const p = i % 3 ? 0 : 0.06, w = 1.28 - p, u = 3.95 - p; return [[-w, 1.34 + p, z], [-w, u - 0.1, z], [-w + 0.1, u, z], [w - 0.1, u, z], [w, u - 0.1, z], [w, 1.34 + p, z]]; }));
+  K.kutu2(0x9aa3ad, 2.58, 0.14, z1 - z0 - 0.1, 0, 1.33, (z0 + z1) / 2, 0, 0, 0, 0);                  // alt çerçeve
+  K.kutu(SIYAH, 0.9, 0.08, 1.1, 0, 1.3, -boy);                                                         // çeki plakası
+  iki(s => {
+    K.boru(KOYU, [s * 0.8, 1.2, -boy + 3.6], [s * 0.8, 0.14, -boy + 3.6], 0.08, 6); K.kutu(KOYU, 0.36, 0.07, 0.36, s * 0.8, 0.12, -boy + 3.6); // park ayakları
+    for(const y of [0.6, 0.92]) K.kutu2(0xaab2bd, 0.05, 0.12, boy - 6.4, 1.22 * s, y, (-boy + 4.1 - 2.3) / 2, 0, 0, 0, 0);   // yan koruma
+    for(let z = z0 + 0.5; z < z1; z += 1.6) K.kutu2(I(0xffb020), 0.03, 0.06, 0.14, 1.29 * s, 1.44, z, 0, 0, 0, 0);
+  });
+  for(const x of [-0.02, 0.02]) K.kutu(SIYAH, 0.015, 2.45, 0.02, x, 2.65, z1 + 0.01);                   // arka kapılar
+  for(const x of [-0.8, -0.3, 0.3, 0.8]) K.boru(KROM, [x, 1.45, z1 + 0.05], [x, 3.82, z1 + 0.05], 0.022, 5);
+  K.kutu(KOYU, 2.45, 0.16, 0.12, 0, 0.95, z1 + 0.04); stoplar(K, z1 + 0.11, 0.75, 1.15, 0.89, 1.02);
+  arkaCamurluk(K, d); K.bitir(g); tekerler(g, 1.17, d, 'cift'); return g;
+}
 function romork(boy, renk){
   const g = new THREE.Group(), K = yapici(), b = P(renk), z0 = -boy * 0.54, z1 = boy * 0.24, tir = boy > 5, L = z1 - z0;
   sase(K, z0 + 0.2, z1, 1.06);
@@ -675,7 +692,7 @@ function iskele(boy){ // z boyunca; -z kara tarafı
   K.boru(0x374151, [2.3, 1.2, boy / 2 - 9], [2.3, 5, boy / 2 - 9], 0.08, 6); K.kure(I(0xffedb0), 0.24, 0.24, 0.24, 2.3, 5.1, boy / 2 - 9, 8, 6); K.kutu(0x8b6a3f, 0.9, 0.8, 0.9, 1.6, 1.7, -boy / 2 + 5, 0, 0.3); K.kutu(0x9b7748, 0.8, 0.7, 0.8, 1.7, 1.65, -boy / 2 + 6.2, 0, -0.2); K.sil(0x2563eb, 0.34, 0.34, 0.9, 1.7, 1.75, -boy / 2 + 7.4);
   return K.bitir();
 }
-return {MAT, yapici, P, I, kamyon, romork, polisEki, zirhli, karavan, ambulans, itfaiye, formula, otobus, jip,
+return {MAT, yapici, P, I, kamyon, romork, dorse, polisEki, zirhli, karavan, ambulans, itfaiye, formula, otobus, jip,
   pervaneliUcak, ciftKanatli, yolcuUcagi, ozelJet, savasJeti, helikopter, yat, balikci, yelkenli, surat, yolcuGemisi,
   camAgaci, yaprakliAgac, palmiye, kaktus, kaya, cali, ot, cicek, bulut, havaalani, benzinlik, iskele, sandik, direk, uzak};
 })();
