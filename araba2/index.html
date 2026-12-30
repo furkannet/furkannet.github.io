@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-29-231929';
+const SURUM = '2026-12-30-214515';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -107,6 +107,11 @@ body.yaya #in{display:block}
 #parca[hidden],body.su #parca,body.su #parcaAc,body.garajda #parca,body.garajda #parcaAc,body.foto #parca{display:none}
 #parca button{position:static;width:44px;height:44px;font-size:19px;border-radius:12px}
 #parca button.bas{background:#2563eb}
+#sinirAc{left:calc(268px + env(safe-area-inset-left));top:8px;width:42px;height:42px;font-size:20px}
+#sinir{position:fixed;left:calc(268px + env(safe-area-inset-left));top:56px;display:flex;gap:6px;align-items:center;z-index:3}
+#sinir button{position:static;width:44px;height:44px;font-size:19px;border-radius:12px}
+#sinirYazi{background:#0f172ad0;border-radius:10px;padding:6px 10px;min-width:76px;text-align:center;font-weight:800;font-size:14px}
+#sinir[hidden],body.su #sinir,body.su #sinirAc,body.garajda #sinir,body.garajda #sinirAc,body.foto #sinir,body.foto #sinirAc{display:none}
 #env button{position:static;display:block;width:100%;min-height:42px;border-radius:12px;margin-top:6px}
 #menu button{position:static;display:block;width:100%;min-height:42px;border-radius:12px;margin-top:6px}
 body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fps,body.foto #ad,body.garajda #in,body.garajda #korna,body.garajda #nitro,body.garajda #menuAc,body.foto #envAc,body.garajda #envAc{display:none!important}
@@ -135,7 +140,7 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="buyukKutu" hidden><canvas id="buyuk"></canvas><button id="hKapat">✖</button><button id="hArti">➕</button><button id="hEksi">➖</button><button id="hBen">📍</button></div>
 <button id="yukari">⬆</button><button id="asagi">⬇</button><button id="bin" hidden></button><button id="gorevAc">📋</button>
 <div id="gorevKutu" hidden><button id="gTeslim">📦 Teslimat görevi</button><button id="gTasima">🚛 Tır taşıma görevi</button><button id="gTemiz">🧹 Temizlik görevi</button><button id="gCekici">🪝 Vinçle çekme görevi</button><button id="gPetrol">🛢️ Petrol taşıma</button><button id="gKereste">🪵 Kereste taşıma</button><button id="gYaris">🏁 Yarış</button><button id="gIptal">✖ Görevi bırak</button></div>
-<button class="kck" id="in">🚶</button><button class="kck" id="korna">📯</button><button class="kck" id="nitro">🔥</button><button id="menuAc">☰</button><button id="envAc">🎒</button><button id="parcaAc">🚘</button>
+<button class="kck" id="in">🚶</button><button class="kck" id="korna">📯</button><button class="kck" id="nitro">🔥</button><button id="menuAc">☰</button><button id="envAc">🎒</button><button id="parcaAc">🚘</button><button id="sinirAc">⏲️</button><div id="sinir" hidden><button id="sinirAz">➖</button><span id="sinirYazi"></span><button id="sinirCok">➕</button></div>
 <div id="parca" hidden><button id="pKapi">🚪</button><button id="pBagaj">🧳</button><button id="pSilecek">🌧️</button><button id="pSol">⬅️</button><button id="pSag">➡️</button></div>
 <div id="env" hidden><button id="envKapat">✖ Kapat</button><div id="envListe"></div></div>
 <div id="ana"><h1>ARABA 2</h1>
@@ -145,9 +150,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-29-231929"></script>
-<script src="../araba/insan.js?v=2026-12-29-231929"></script>
-<script src="modeller.js?v=2026-12-29-231929"></script>
+<script src="../araba/arac.js?v=2026-12-30-214515"></script>
+<script src="../araba/insan.js?v=2026-12-30-214515"></script>
+<script src="modeller.js?v=2026-12-30-214515"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -982,7 +987,19 @@ $('duzelt').onclick = () => { // en yakın açık adanın yoluna çek
   ADALAR.forEach((a, no) => { if(acik(no)) a.yol.forEach((q, i) => { const v = Math.hypot(q[0] - p.x, q[1] - p.z); if(v < u){ u = v; en = [a.yol, i]; } }); });
   yolaKoy(...en);
 };
+// ---- hız ayarlayıcı: seçilen en yüksek hız (0 = kapalı) ----
+let sinir = oku('sinir', 0);
+function sinirYaz(){ $('sinirYazi').textContent = sinir ? sinir + ' km/s' : 'Sınır yok'; }
+function sinirDegis(yon_){
+  sinir = yon_ < 0 ? (sinir ? Math.max(20, sinir - 10) : 120) : (sinir && sinir < 250 ? sinir + 10 : 0);
+  yaz('sinir', sinir); sinirYaz();
+}
+$('sinirAc').onclick = () => { $('sinir').hidden = !$('sinir').hidden; };
+$('sinirAz').onclick = () => sinirDegis(-1);
+$('sinirCok').onclick = () => sinirDegis(1);
+sinirYaz();
 function sur(dt){
+  const onceki = hiz;
   const gaz = bas.gaz || tus.w || tus.arrowup, fren = bas.fren || tus.s || tus.arrowdown;
   const don = (bas.sol || tus.a || tus.arrowleft ? 1 : 0) - (bas.sag || tus.d || tus.arrowright ? 1 : 0);
   const ix = -Math.sin(yon), iz = -Math.cos(yon);
@@ -1008,6 +1025,7 @@ function sur(dt){
     yon += donus * sik(hiz / 7, -1, 1) * (1.75 - Math.min(0.7, Math.abs(hiz) / 45)) * dt;
   }
   hiz = sik(hiz, -9, 250 / 3.6); // araba en fazla 250 km/s (havada da)
+  if(sinir && hiz > sinir / 3.6) hiz = Math.max(sinir / 3.6, Math.min(hiz, onceki) - 30 * dt); // ayarlanan hızı geçemez; sınır düşünce yumuşak yavaşlar
   const ex = p.x, ez = p.z;
   p.x = sik(p.x - Math.sin(yon) * hiz * dt, -YARI + 5, YARI - 5);
   p.z = sik(p.z - Math.cos(yon) * hiz * dt, -YARI + 5, YARI - 5);
