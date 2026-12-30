@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-30-223251';
+const SURUM = '2026-12-30-224705';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -156,9 +156,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-30-223251"></script>
-<script src="../araba/insan.js?v=2026-12-30-223251"></script>
-<script src="modeller.js?v=2026-12-30-223251"></script>
+<script src="../araba/arac.js?v=2026-12-30-224705"></script>
+<script src="../araba/insan.js?v=2026-12-30-224705"></script>
+<script src="modeller.js?v=2026-12-30-224705"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -2274,13 +2274,11 @@ function dongu(simdi){
   if(depo !== sonDepo){ if(depo < 25 && sonDepo >= 25) duyur('⛽ Benzin azaldı! Oku takip et'); sonDepo = depo; $('depo').style.width = depo + '%'; $('depo').style.background = depo < 25 ? '#ef4444' : ''; }
   if(adSure > 0 && (adSure -= dt) <= 0) $('ad').textContent = '';
   if((haritaSure -= dt) <= 0){ haritaSure = 0.1; haritaCiz(); }
-  // kare hızı düşerse çözünürlük küçülür, rahatlarsa büyür
+  // FPS göstergesi (çözünürlük sabit: kare hızı düşse de görüntü pikselleşmez)
   fpsSay++; fpsSure += gecen;
   if(fpsSure >= 1){
     const fps = Math.round(fpsSay / fpsSure); fpsSay = 0; fpsSure = 0;
     $('fps').textContent = fps + ' FPS';
-    const y = fps < 40 ? Math.max(0.5, olcek - 0.1) : fps > 55 ? Math.min(tavan, olcek + 0.1) : olcek;
-    if(y !== olcek){ olcek = y; boyutla(); }
   }
 }
 // ===== ev, balık, radar, yıkama, hediye, çekici, şirket, kilometre =====
