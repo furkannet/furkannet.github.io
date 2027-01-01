@@ -6,7 +6,7 @@
 <title>Araba 2 – Arazi</title>
 <script>
 // yeni sürüm çıktıysa sayfa kendini hemen yeniler (sürümü yayinla.sh yazar; en çok 3 deneme, döngü olmaz)
-const SURUM = '2026-12-30-224705';
+const SURUM = '2027-01-01-100843';
 fetch('../version.json?t=' + Date.now(), {cache: 'no-store'}).then(r => r.json()).then(({version: v}) => {
   if(!v || v === SURUM) return;
   const [d, n] = (sessionStorage.getItem('surum_deneme') || '').split('|'), k = d === v ? +n : 0;
@@ -156,9 +156,9 @@ body.foto button,body.foto #harita,body.foto #gorev,body.foto #ust,body.foto #fp
 <div id="menu" hidden><div id="rozetler"></div><button id="muzik"></button><button id="anaDon">🏠 Ana menü</button><button id="foto">📷 Fotoğraf modu (ekrana dokun, çık)</button></div>
 <div id="garaj" hidden><button id="kapat">✖</button><div id="katlar"><button id="katKara">🚗</button><button id="katUcak">✈️</button><button id="katGemi">🚢</button></div><button id="onceki">◀</button><button id="sonraki">▶</button><div id="gust"><div id="gad"></div><div id="gbilgi"></div></div><div id="galt"><button id="al"></button><button id="motor"></button><button id="teker"></button><button id="boya">🎨 Boya</button></div></div>
 <script src="../three.min.js"></script>
-<script src="../araba/arac.js?v=2026-12-30-224705"></script>
-<script src="../araba/insan.js?v=2026-12-30-224705"></script>
-<script src="modeller.js?v=2026-12-30-224705"></script>
+<script src="../araba/arac.js?v=2027-01-01-100843"></script>
+<script src="../araba/insan.js?v=2027-01-01-100843"></script>
+<script src="modeller.js?v=2027-01-01-100843"></script>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -1382,7 +1382,7 @@ function buyukCiz(){
   bg.textAlign = 'center'; bg.textBaseline = 'middle';
   ADALAR.forEach((a, i) => {
     a.bayrak.forEach((q, j) => { if(!(a.alinan >> j & 1)) isaret(q.x, q.z, '🚩', 16); });
-    for(const q of a.yerler) isaret(q.x, q.z, {koy: '🏘️', kamp: '⛺', fener: '🗼', magara: '🕳️', selale: '💦', durak: '🚏'}[q.tur], 16); for(const b of a.benzinler) isaret(b.x, b.z, '⛽', 16); isaret(a.liman.x, a.liman.z, '⚓', 18);
+    for(const q of a.yerler) isaret(q.x, q.z, {koy: '🏘️', kamp: '⛺', fener: '🗼', magara: '🕳️', selale: '💦', durak: '🚏'}[q.tur], 16); for(const b of a.benzinler) isaret(b.x, b.z, '⛽', 16); isaret(a.liman.x, a.liman.z, '⚓', 18); for(const b of bankalar) if(b.ada === a) isaret(b.x, b.z, '🏦', 16);
     isaret(a.x, a.z - a.R * 0.25, a.ad + (acik(i) ? '' : ' 🔒 ' + a.fiyat + '₺'), 15);
   });
   isaret(PARK.x + 90, PARK.z - 30, '✈️ Havaalanı', 16);
@@ -2305,6 +2305,65 @@ const ev = yolYani(ADALAR[0], 150, 14);
 blok(ev, 0xf1e0c5, 6, 3, 5, 0, 1.5, 0); blok(ev, 0x7c2d12, 1.2, 2, 0.1, 0, 1, -2.55); for(const x of [-2, 2]) blok(ev, 0x7dd3fc, 1.1, 1, 0.1, x, 1.8, -2.55);
 const cati = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.2, 4), M(0xb91c1c)); cati.position.y = 4.1; cati.rotation.y = Math.PI / 4; ev.add(cati);
 engelEkle(ev.position.x, ev.position.z, 3);
+// ===== bankalar ve polis (her adada 2 banka) =====
+const bankalar = [], polisler = [];
+ADALAR.forEach(ada => {
+  for(const i of [300, 750]){
+    const g = yolYani(ada, i, 15);
+    blok(g, 0xd6d3d1, 7, 3.6, 5, 0, 1.8, 0); blok(g, 0xfacc15, 7.4, 0.9, 5.4, 0, 4.05, 0); blok(g, 0x1f2937, 1.4, 2.2, 0.1, 0, 1.1, -2.55);
+    for(const x of [-2.8, -1.4, 1.4, 2.8]) blok(g, 0xf8fafc, 0.35, 3.4, 0.35, x, 1.7, -2.8);
+    engelEkle(g.position.x, g.position.z, 3.2);
+    bankalar.push({ada, i, x: g.position.x, z: g.position.z, sonra: 0});
+  }
+});
+const kirmiziM = new THREE.MeshBasicMaterial({color: 0xef4444}), maviM = new THREE.MeshBasicMaterial({color: 0x3b82f6});
+for(let n = 0; n < 3; n++){
+  const g = new THREE.Group();
+  blok(g, 0x111827, 2, 0.6, 4, 0, 0.75, 0); blok(g, 0xf8fafc, 2.04, 0.5, 1.6, 0, 0.8, 0.2); blok(g, 0xf8fafc, 1.8, 0.65, 1.9, 0, 1.35, 0.3); blok(g, 0x334155, 1.84, 0.4, 1.5, 0, 1.4, 0.3);
+  for(const x of [-1, 1]) for(const z of [-1.35, 1.35]) blok(g, 0x0b0f19, 0.4, 0.75, 0.75, x, 0.38, z);
+  const k = blok(g, 0xef4444, 0.6, 0.25, 0.4, -0.4, 1.8, 0.3), m = blok(g, 0x3b82f6, 0.6, 0.25, 0.4, 0.4, 1.8, 0.3);
+  k.material = kirmiziM; m.material = maviM; g.visible = false; scene.add(g);
+  polisler.push({g, k, m});
+}
+let soygun = 0, ganimet = 0, uzakSure = 0, tutSure = 0, sirenSure = 0, polisYazi = 0;
+const yakinBanka = () => { for(const b of bankalar) if(b.sonra <= 0 && Math.abs(b.x - p.x) < 10 && Math.abs(b.z - p.z) < 10) return b; return null; };
+function polisKoy(n, b, i){ // polis yolun gerisinden gelir
+  const o = polisler[n], q = b.ada.yol[(i + 900) % 900];
+  o.g.position.set(q[0], yukseklik(q[0], q[1]), q[1]); o.g.visible = true;
+}
+function soy(){
+  const b = yakinBanka(); if(!b) return;
+  b.sonra = 120; soygun++; ganimet += 2000; uzakSure = 0; tutSure = 0;
+  if(soygun === 1){ polisKoy(0, b, b.i - 25); duyur('💰 2000₺ aldın · 🚓 Kaç!'); }
+  else { polisKoy(1, b, b.i + 25); polisKoy(2, b, b.i - 45); if(!polisler[0].g.visible) polisKoy(0, b, b.i - 25); duyur('🚨 Polisler çıldırdı!'); }
+}
+function kovalaBitir(){ soygun = 0; ganimet = 0; for(const o of polisler) o.g.visible = false; }
+function kovalaGuncelle(dt){
+  for(const b of bankalar) if(b.sonra > 0) b.sonra -= dt;
+  if(!soygun) return;
+  const cilgin = soygun > 1, hz = cilgin ? 25 : 17;
+  let enYakin = Infinity;
+  sirenSure -= dt;
+  const yanan = (sirenSure * (cilgin ? 6 : 3) % 1 + 1) % 1 < 0.5;
+  for(let n = 0; n < polisler.length; n++){
+    const o = polisler[n]; if(!o.g.visible) continue;
+    const q = o.g.position, dx = p.x - q.x, dz = p.z - q.z, u = Math.hypot(dx, dz) || 1;
+    enYakin = Math.min(enYakin, u);
+    o.k.visible = yanan; o.m.visible = !yanan;
+    o.g.rotation.y = Math.atan2(-dx, -dz);
+    if(u > 2.6){
+      const ac = n === 1 ? 0.35 : n === 2 ? -0.35 : 0, c = u > 12 ? Math.cos(ac) : 1, sn = u > 12 ? Math.sin(ac) : 0; // yandan sararlar
+      const x = q.x + (dx * c - dz * sn) / u * hz * dt, z = q.z + (dz * c + dx * sn) / u * hz * dt, y = yukseklik(x, z);
+      if(y > 0.2) q.set(x, y, z);
+    }
+  }
+  if(sirenSure <= 0){ sirenSure = cilgin ? 0.4 : 0.8; if(ses) cal_(cilgin ? 960 : 760, 0.25, 'square', 0.05); }
+  const yerde = tip === 'kara' || tip === 'yaya';
+  tutSure = yerde && enYakin < 4 && (tip === 'yaya' || Math.abs(hiz) < 6) ? tutSure + dt : 0;
+  uzakSure = enYakin > 110 ? uzakSure + dt : 0;
+  if(tutSure > 1){ const ceza = Math.min(durum.para, cilgin ? 1000 : 500); durum.para -= ceza; paraYaz(); kovalaBitir(); duyur('👮 Yakalandın! -' + ceza + '₺'); }
+  else if(uzakSure > 4){ const n = ganimet; durum.para += n; paraYaz(); kovalaBitir(); duyur('😎 Kaçtın! +' + n + '₺'); }
+}
 // araba kirlenince yanlarında çamur, hoverkraftta altında etek
 const kirG = new THREE.Group(), etek = new THREE.Group(); scene.add(kirG, etek);
 for(const x of [-1.08, 1.08]) for(let i = 0; i < 4; i++) blok(kirG, 0x5b4321, 0.04, 0.22 + (i % 2) * 0.18, 0.45, x, 0.65 + (i % 3) * 0.08, -1.5 + i);
@@ -2350,14 +2409,18 @@ function yeniGuncelle(dt){
     else if(olta === 1 && oltaSure <= 0){ olta = 2; oltaSure = 1.5; }
     else if(olta === 2 && oltaSure <= 0){ olta = 0; duyur('🐟 Balık kaçtı'); }
   }
+  kovalaGuncelle(dt);
   // ortadaki düğme
-  if(durgun && Math.hypot(ev.position.x - p.x, ev.position.z - p.z) < 11) yisKoy(oku('ev', 0) ? 'uyu' : 'evAl', oku('ev', 0) ? '🛏️ Evde uyu' : '🏠 Evi satın al · 8000₺');
+  const b = durgun ? yakinBanka() : null;
+  if(b) yisKoy('soy', '💰 Bankayı soy');
+  else if(durgun && Math.hypot(ev.position.x - p.x, ev.position.z - p.z) < 11) yisKoy(oku('ev', 0) ? 'uyu' : 'evAl', oku('ev', 0) ? '🛏️ Evde uyu' : '🏠 Evi satın al · 8000₺');
   else if(olta) yisKoy(olta === 2 ? 'cek' : 'bekle', olta === 2 ? '❗ ÇEK!' : '🎣 Bekle...');
   else if(durgun && suYakin()) yisKoy('olta', '🎣 Olta at');
   else yisKoy('');
 }
 $('yis').onclick = () => {
-  if(yisTur === 'evAl'){ if(harca(8000)){ yaz('ev', 1); duyur('🏠 Ev senin!'); } }
+  if(yisTur === 'soy') soy();
+  else if(yisTur === 'evAl'){ if(harca(8000)){ yaz('ev', 1); duyur('🏠 Ev senin!'); } }
   else if(yisTur === 'uyu'){ ek.hasar = 0; yaz('hasar', 0); benzin = 100; duyur('😴 Uyudun: benzin dolu, araba tamir'); }
   else if(yisTur === 'olta'){ olta = 1; oltaSure = 2 + Math.random() * 4; }
   else if(yisTur === 'bekle'){ olta = 0; duyur('🎣 Erken çektin'); }
